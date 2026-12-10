@@ -22,3 +22,9 @@ For every host:
 - Enter/Shift+Enter follow host behavior; no automatic message sending.
 - Password fields and unverified controls bypass; check no clipboard or network activity.
 - Record actual application version, Windows build, architecture, engine, pass/fail, memory and latency.
+
+## 1.3.0 fallback acceptance
+- Default verified mode: no fallback on missing TextPattern.
+- Explicit compatibility mode: only confirmed writable Edit/ValuePattern with no TextPattern; no browser window, unknown password, readonly, timeout, suffix mismatch or selected rich text. Verify Zalo desktop draft first. Disable on any caret mismatch.
+- Verify status messages contain no typed text. Test US/UK compatible layouts and reject incompatible key mappings. Test overlapping digit key releases and repeat.
+- TSF open/close: selected profile starts open; closed compartment passes keys without modification. Test switching profiles and focus.

@@ -34,6 +34,12 @@ static bool compartment(ITfContext* c,REFGUID id){
     if(FAILED(c->QueryInterface(IID_PPV_ARGS(&m)))||FAILED(m->GetCompartment(id,&p)))return false;
     VARIANT v;VariantInit(&v);bool yes=SUCCEEDED(p->GetValue(&v))&&v.vt==VT_I4&&v.lVal!=0;VariantClear(&v);return yes;
 }
+static bool explicitlyClosed(ITfThreadMgr* mgr){
+    if(!mgr)return false;
+    ComPtr<ITfCompartmentMgr> cm;ComPtr<ITfCompartment> cp;
+    if(FAILED(mgr->QueryInterface(IID_PPV_ARGS(&cm)))||FAILED(cm->GetCompartment(GUID_COMPARTMENT_KEYBOARD_OPENCLOSE,&cp)))return false;
+    VARIANT v;VariantInit(&v);bool closed=SUCCEEDED(cp->GetValue(&v))&&v.vt==VT_I4&&v.lVal==0;VariantClear(&v);return closed;
+}
 static bool permitted(ITfContext* c,TfEditCookie ec,ITfRange* r){
     TF_STATUS status{};if(FAILED(c->GetStatus(&status))||(status.dwDynamicFlags&TF_SD_READONLY))return false;
     if(compartment(c,GUID_COMPARTMENT_KEYBOARD_DISABLED)||compartment(c,GUID_COMPARTMENT_EMPTYCONTEXT))return false;
@@ -66,7 +72,7 @@ class Tip final:public ITfTextInputProcessorEx,public ITfKeyEventSink,public ITf
         return key==VK_BACK&&!down(VK_SHIFT)?8:0;
     }
     bool wants(ITfContext* c,wchar_t ch){
-        if(!c||secure||compartment(c,GUID_COMPARTMENT_KEYBOARD_DISABLED)||compartment(c,GUID_COMPARTMENT_EMPTYCONTEXT))return false;
+        if(!c||secure||explicitlyClosed(mgr.Get())||compartment(c,GUID_COMPARTMENT_KEYBOARD_DISABLED)||compartment(c,GUID_COMPARTMENT_EMPTYCONTEXT))return false;
         if(ch>=L'a'&&ch<=L'z'||ch>=L'A'&&ch<=L'Z')return true;
         return comp&&ctx.Get()==c&&(ch==8||(ch>=L'0'&&ch<=L'9'));
     }
@@ -120,6 +126,8 @@ public:
     STDMETHODIMP ActivateEx(ITfThreadMgr* m,TfClientId id,DWORD flags) override{
         if(!m)return E_INVALIDARG;mgr=m;client=id;secure=(flags&TF_TMAE_SECUREMODE)!=0;
         if(secure)return S_OK;
+        ComPtr<ITfCompartmentMgr> cm;ComPtr<ITfCompartment> cp;
+        if(SUCCEEDED(mgr.As(&cm))&&SUCCEEDED(cm->GetCompartment(GUID_COMPARTMENT_KEYBOARD_OPENCLOSE,&cp))){VARIANT v;VariantInit(&v);v.vt=VT_I4;v.lVal=1;cp->SetValue(client,&v);}
         ComPtr<ITfSource> source;HRESULT hr=mgr.As(&keys);
         if(SUCCEEDED(hr))hr=keys->AdviseKeyEventSink(client,this,TRUE);
         if(SUCCEEDED(hr))hr=mgr.As(&source);

@@ -1,9 +1,9 @@
-# VNIKey 1.2.0 - Universal English-Vietnamese
+# VNIKey 1.3.0 - Universal Compatibility Engine
 Long Ngo phát triển. Một bảng mã Unicode NFC, một kiểu gõ VNI, giao diện C# WinForms tiếng Việt, biểu tượng V vàng sáng (#FFFF00) trên nền đỏ máu (#8B0000). Rê chuột lên biểu tượng khay hệ thống để thấy lời nhắn **Yêu tiếng Việt**, ở cả chế độ V và E.
 
 ## Tải VNIKey
 
-Bản 1.2.0 mở rộng nhập liệu chat và trình soạn thảo rich text; xem [Windows Actions](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml) để tải gói build mới khi thành công. Các liên kết dưới đây là bản 1.1.0 đã kiểm chứng.
+Bản 1.3.0 bổ sung bộ định tuyến nhập liệu và chế độ tương thích thử nghiệm; xem [Windows Actions](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml) để tải gói build mới khi thành công. Các liên kết dưới đây là bản 1.1.0 đã kiểm chứng.
 
 [![Windows build](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml/badge.svg)](https://github.com/xulytiengviet/VNIKey/actions/runs/48443723683) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -43,13 +43,22 @@ Mục tiêu: Zalo PC/Web, Messenger, Telegram, WhatsApp Web, ChatGPT, Gemini, Cl
 
 Portable hỗ trợ thêm UIA Edit/Document/Custom/Pane khi metadata xác nhận trường có thể sửa, có focus, không phải mật khẩu. Trước khi thay dấu, kiểm tra tối đa 32 ký tự của âm tiết vừa gõ tại caret bằng TextPattern. Vùng chọn không rõ bị bỏ qua; chỉ thanh địa chỉ nhận dạng rõ mới được xử lý đuôi autocomplete. Nếu app không cung cấp TextPattern hoặc metadata đầy đủ, giữ nguyên phím số thay vì xóa nhầm. TSF native là đường nhập liệu ưu tiên cho app có hỗ trợ TSF; không bật đồng thời portable. Không đọc toàn bộ nội dung chat, không ghi log, không tự gửi tin nhắn.
 
-Bản 1.1.2 đã build PASS cả 3 kiến trúc Portable và TSF ([Portable CI](https://github.com/xulytiengviet/VNIKey/actions/runs/48447731488), [TSF CI](https://github.com/xulytiengviet/VNIKey/actions/runs/48447731382)). Bản 1.2.0 chờ CI mới. Chưa xác minh trực tiếp từng nền tảng. Xem [ma trận kiểm thử](tests/chat-matrix.md).
+Bản 1.1.2 đã build PASS cả 3 kiến trúc Portable và TSF ([Portable CI](https://github.com/xulytiengviet/VNIKey/actions/runs/48447731488), [TSF CI](https://github.com/xulytiengviet/VNIKey/actions/runs/48447731382)). Bản 1.2.0 đã build PASS cả Portable và TSF trên ba kiến trúc (runs 48452727429 và 48452727373). Chưa xác minh trực tiếp từng nền tảng. Xem [ma trận kiểm thử](tests/chat-matrix.md).
+
+## Universal Compatibility Engine (1.3.0)
+
+- Portable mặc định: native Edit/RichEdit hoặc UIA có xác minh âm tiết; chỉ bổ sung dấu sau phím số VNI.
+- Chế độ tương thích thử nghiệm (menu chuột phải icon V): do người dùng bật từng phiên, chỉ khi UIA xác nhận Edit không phải mật khẩu, ValuePattern có thể ghi, không có TextPattern, không phải thanh địa chỉ hoặc cửa sổ trình duyệt. Không dùng khi metadata thiếu, read-only, timeout, vùng chọn sai hoặc mất focus. Không đọc ValuePattern.Value. Có nguy cơ lệch caret do host; dùng bản nháp và tắt nếu lỗi. Zalo PC có thể hưởng lợi nếu cung cấp đúng metadata; chưa xác nhận.
+- TSF native: đường riêng cho ứng dụng hỗ trợ Windows IME; tôn trọng compartment đóng/mở. Không chạy đồng thời hook.
+- Chẩn đoán nhập liệu hiển thị lý do gần nhất, không ghi log, tên cửa sổ, nội dung văn bản hoặc dữ liệu cá nhân.
+- Mở rộng layout bằng kiểm tra MapVirtualKeyEx cho phím ASCII, không khóa US cố định; layout không tương thích được bỏ qua. Không phải bộ chuyển mọi layout.
+- Không thêm clipboard tự động, không chèn vào trường không xác minh, không tự gửi tin nhắn. Xem [ma trận kiểm thử](tests/chat-matrix.md). Build mới và kiểm thử thực tế chưa xác nhận.
 
 ## Anh-Việt
 Bật VNIKey bằng Chế độ hoặc Ctrl+Alt+V. Chữ cái không bị đổi nếu không có phím số VNI. Bộ lọc âm tiết bảo toàn những từ như test123, hello1, Windows11. Khi một số được diễn giải thành dấu, nhấn lại số đó ngay để hoàn tác và nhập số thật (a11 → a1). Đây là heuristic, không phải bộ phân loại ngôn ngữ hoàn hảo. Tắt bằng Ctrl+Alt+V để nhập mã/số nguyên văn. 1-5: thanh; 6-8: dấu chữ; 9: đ; 0: bỏ thanh. tie6ng1 Vie6t5 → tiếng Việt.
 
 ## Windows
-x86/x64: .NET Framework 4.8. ARM64 native: Windows 11, .NET Framework 4.8.1. US keyboard. Không cần Node.js khi chạy. Build với Node 22 và .NET SDK 8, developer pack thích hợp: ./build.ps1 -Arch x64 (hoặc x86, ARM64 trên máy tương ứng). Tệp dist/VNIKey-{arch}.exe và SHA256. CI đã build thành công trên cả 3 kiến trúc theo lần chạy nêu trên.
+x86/x64: .NET Framework 4.8. ARM64 native: Windows 11, .NET Framework 4.8.1. Bàn phím có ánh xạ VK ASCII tương thích. Không cần Node.js khi chạy. Build với Node 22 và .NET SDK 8, developer pack thích hợp: ./build.ps1 -Arch x64 (hoặc x86, ARM64 trên máy tương ứng). Tệp dist/VNIKey-{arch}.exe và SHA256. CI đã build thành công trên cả 3 kiến trúc theo lần chạy nêu trên.
 
 ## Tương thích
 Native Edit/RichEdit; UI Automation metadata cho các ô Edit có thể sửa và bề mặt tài liệu Word _WwG khi nhà cung cấp UIA báo focus rõ ràng. Mục tiêu Word, Excel (đang sửa ô hoặc thanh công thức), Chrome/Edge/Firefox (ô nhập được UIA nhận dạng), Notepad. Không khẳng định hỗ trợ mọi app, contenteditable, ô Excel chưa vào chế độ chỉnh sửa, terminal, cửa sổ nâng quyền. Tránh ô mật khẩu; UIA không rõ thì bỏ qua. UIA cache ngắn hạn có thể trễ khi chuyển focus, không đảm bảo phát hiện mọi trường nhạy cảm; tắt VNIKey trước khi nhập thông tin nhạy cảm. Không đọc toàn bộ văn bản; chỉ kiểm tra phần âm tiết đang gõ ở trình duyệt, không ghi log, không clipboard, không mạng. SendInput có thể bị chặn hoặc khác hành vi giữa ứng dụng; không phải TSF IME. Cần kiểm tra thực tế trên Word/Excel/browser trước khi phát hành.

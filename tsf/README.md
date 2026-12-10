@@ -1,4 +1,4 @@
-# VNIKey 1.2.0 - TSF Preview
+# VNIKey 1.3.0 - TSF Preview
 
 Experimental native COM TIP; independent implementation of Windows SDK interfaces, architecture inspired by [MicrosoftSampleIME](https://github.com/fanlusky/MicrosoftSampleIME). No third-party implementation copied; MIT, Long Ngo.
 
@@ -17,3 +17,5 @@ Check Word typing/backspace/selection/undo, Excel edit mode and formula bar, Chr
 
 ### Chat and AI editors
 The 1.2.0 preview verifies its own composition text before overwriting, consumes paired key-up events and commits composition before passing delimiters to the host. Target applications include TSF-enabled browser contenteditable and desktop chat controls. Build success is not live compatibility. See ../tests/chat-matrix.md.
+
+1.3.0: initializes and respects the TSF keyboard open/close compartment. Still separate from the portable hook; no automatic cross-engine switching or mixed-bitness guarantee.

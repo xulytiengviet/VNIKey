@@ -21,9 +21,10 @@ internal sealed class MainForm : Form {
     readonly Button mode=new Button();
     readonly Label state=new Label();
     readonly ToolStripMenuItem toggle=new ToolStripMenuItem();
+    readonly ToolStripMenuItem compatibility=new ToolStripMenuItem("Tương thích thử nghiệm");
     bool exiting,hotkey;
     public MainForm(){
-        Text="VNIKey 1.2.0";Icon=logo;Font=new Font("Segoe UI",9F);
+        Text="VNIKey 1.3.0";Icon=logo;Font=new Font("Segoe UI",9F);
         AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(448,310);
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
         var control=new GroupBox{Text="Điều khiển",Location=new Point(10,8),Size=new Size(330,104)};
@@ -40,11 +41,18 @@ internal sealed class MainForm : Form {
         state.SetBounds(12,12,390,24);basic.Controls.Add(state);
         basic.Controls.Add(new Label{Text="Anh-Việt cùng chế độ, chỉ phím số thêm dấu.\n1-5: thanh   6-8: dấu chữ   9: đ   0: bỏ thanh\nLặp phím số để hoàn tác và nhập số thật.",Location=new Point(12,40),Size=new Size(390,72)});
         shortcut.Controls.Add(new Label{Text="Ctrl + Alt + V: bật/tắt tiếng Việt.\nNhấp đúp biểu tượng V: mở bảng điều khiển.",Location=new Point(12,12),Size=new Size(390,72)});
-        system.Controls.Add(new Label{Text="Hoạt động ngoại tuyến. Không lưu phím gõ.\nKhông dùng Clipboard, Node.js hoặc WebView.\nWindows x86/x64: .NET 4.8; ARM64: .NET 4.8.1.",Location=new Point(12,12),Size=new Size(390,90)});
+        system.Controls.Add(new Label{Text="Hoạt động ngoại tuyến. Không lưu phím gõ.\nKhông dùng Clipboard, Node.js hoặc WebView.\nMenu khay: Tương thích thử nghiệm / Chẩn đoán.\nWindows x86/x64/ARM64.",Location=new Point(12,12),Size=new Size(390,90)});
         tabs.TabPages.AddRange(new[]{basic,shortcut,system});Controls.Add(tabs);
-        AddButton("Mặc định",10,274,100,28,()=>{engine.Stop();RefreshMode();});
+        AddButton("Mặc định",10,274,100,28,()=>{engine.Stop();engine.SetCompatibility(false);compatibility.Checked=false;RefreshMode();});
         var about=new Label{Text="VNIKey - Long Ngo",Location=new Point(280,280),AutoSize=true,ForeColor=Color.FromArgb(30,80,100)};Controls.Add(about);
         var menu=new ContextMenuStrip();toggle.Click+=(s,e)=>Toggle();menu.Items.Add(toggle);
+        compatibility.Click+=(s,e)=>{
+            bool enable=!engine.Compatibility;
+            if(enable&&MessageBox.Show("Chế độ thử nghiệm dùng Backspace khi ô nhập xác nhận có thể sửa nhưng không có TextPattern. Có thể sửa nhầm nếu ứng dụng đổi con trỏ. Chỉ dùng với bản nháp, không dùng khi nhập dữ liệu nhạy cảm. Bật?","VNIKey",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
+            engine.SetCompatibility(enable);compatibility.Checked=enable;
+        };
+        menu.Items.Add(compatibility);
+        menu.Items.Add("Chẩn đoán nhập liệu",null,(s,e)=>MessageBox.Show(engine.LastStatus,"VNIKey - Chẩn đoán"));
         menu.Items.Add("Bảng điều khiển",null,(s,e)=>ShowPanel());menu.Items.Add("Thoát",null,(s,e)=>Exit());
         tray.Icon=logo;tray.Text="Yêu tiếng Việt";tray.ContextMenuStrip=menu;tray.Visible=true;tray.DoubleClick+=(s,e)=>ShowPanel();
         Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized)Hide();};

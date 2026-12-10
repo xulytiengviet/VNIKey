@@ -11,7 +11,7 @@ internal sealed class FocusGuard : IDisposable {
     sealed class Snapshot {
         internal IntPtr Focus, Window;
         internal int Epoch, Tick;
-        internal bool Allowed;
+        internal bool Allowed, ValueOnly, AddressBar, BrowserOrUnknown;
         internal int[] Id;
     }
     sealed class Probe {
@@ -20,6 +20,7 @@ internal sealed class FocusGuard : IDisposable {
         internal string Word;
         internal readonly TaskCompletionSource<int> Result=new TaskCompletionSource<int>();
     }
+    internal const int Unverified=-1, NoTextPattern=-2, TimedOut=-3;
     Probe pending;
     readonly AutoResetEvent wake=new AutoResetEvent(false);
     Snapshot current;
@@ -27,12 +28,14 @@ internal sealed class FocusGuard : IDisposable {
     // No writes, selection changes, storage or logging on the UIA worker.
     internal int VerifySuffix(IntPtr focus,IntPtr window,string word){
         if(stop||string.IsNullOrEmpty(word)||word.Length>32||!Allows(focus,window))return -1;
+        var snap=Volatile.Read(ref current);
+        if(snap!=null&&snap.ValueOnly&&!snap.AddressBar)return NoTextPattern;
         var p=new Probe{Focus=focus,Window=window,Epoch=Epoch,Word=word};
         if(Interlocked.CompareExchange(ref pending,p,null)!=null)return -1;
         wake.Set();
         if(!p.Result.Task.Wait(70)){
             Interlocked.CompareExchange(ref pending,null,p);
-            return -1;
+            return TimedOut;
         }
         return p.Result.Task.Result;
     }
@@ -62,6 +65,10 @@ internal sealed class FocusGuard : IDisposable {
             EditablePolicy(true,false,true)||EditablePolicy(true,null,true))return 102;
         return 0;
     }
+    internal bool CanFallback(IntPtr focus,IntPtr window){
+        var s=Volatile.Read(ref current);
+        return s!=null&&s.ValueOnly&&!s.AddressBar&&!s.BrowserOrUnknown&&Allows(focus,window);
+    }
     int CheckSuffix(Probe p){
         if(stop||p.Epoch!=Epoch||!Allows(p.Focus,p.Window)||GetForegroundWindow()!=p.Window)return -1;
         var a=AutomationElement.FocusedElement;var snap=Volatile.Read(ref current);
@@ -69,7 +76,7 @@ internal sealed class FocusGuard : IDisposable {
         object password=a.GetCurrentPropertyValue(AutomationElement.IsPasswordProperty,true);
         object focus=a.GetCurrentPropertyValue(AutomationElement.HasKeyboardFocusProperty,true);
         if(!(password is bool pw)||pw||!(focus is bool has)||!has||!Editable(a))return -1;
-        if(!a.TryGetCurrentPattern(TextPattern.Pattern,out object raw))return -1;
+        if(!a.TryGetCurrentPattern(TextPattern.Pattern,out object raw))return NoTextPattern;
         var ranges=((TextPattern)raw).GetSelection();
         if(ranges==null||ranges.Length!=1)return -1;
         var r=ranges[0];bool selected=r.CompareEndpoints(TextPatternRangeEndpoint.Start,r,TextPatternRangeEndpoint.End)!=0;
@@ -106,10 +113,18 @@ internal sealed class FocusGuard : IDisposable {
                 var p=Interlocked.Exchange(ref pending,null);
                 if(p!=null){int result=-1;try{result=CheckSuffix(p);}catch{}p.Result.TrySetResult(result);}
                 try{Refresh();}catch{Invalidate();}
-                wake.WaitOne(100);
+                wake.WaitOne(50);
             }
         }catch{Invalidate();}
         finally{if(subscribed)try{Automation.RemoveAutomationFocusChangedEventHandler(callback);}catch{}}
+    }
+    static bool BrowserOrUnknown(AutomationElement a){
+        try{
+            using(var p=System.Diagnostics.Process.GetProcessById(a.Current.ProcessId)){
+                string n=p.ProcessName.ToLowerInvariant();
+                return n=="chrome"||n=="msedge"||n=="firefox"||n=="brave"||n=="opera"||n=="vivaldi"||n=="iexplore"||n=="msedgewebview2"||n=="chromium"||n=="waterfox"||n=="arc"||n=="coccoc"||n.Length==0;
+            }
+        }catch{return true;}
     }
     void Refresh(){
         int e=Epoch;IntPtr win=GetForegroundWindow();
@@ -124,12 +139,18 @@ internal sealed class FocusGuard : IDisposable {
         object password=a.GetCurrentPropertyValue(AutomationElement.IsPasswordProperty,true);
         object enabled=a.GetCurrentPropertyValue(AutomationElement.IsEnabledProperty,true);
         object hasFocus=a.GetCurrentPropertyValue(AutomationElement.HasKeyboardFocusProperty,true);
-        bool allowed=false;
+        bool allowed=false,valueOnly=false,addressBar=false,browserOrUnknown=true;
         if(password is bool p&&!p&&enabled is bool en&&en&&hasFocus is bool f&&f){
             allowed=Editable(a);
+            if(allowed){
+                addressBar=IsAddressBar(a);
+                browserOrUnknown=BrowserOrUnknown(a);
+                if(Equals(a.Current.ControlType,ControlType.Edit)&&a.TryGetCurrentPattern(ValuePattern.Pattern,out object value)&&!((ValuePattern)value).Current.IsReadOnly)
+                    valueOnly=!a.TryGetCurrentPattern(TextPattern.Pattern,out _);
+            }
         }
         if(!stop&&Epoch==e&&GetForegroundWindow()==win)
-            Volatile.Write(ref current,new Snapshot{Focus=g.focus,Window=win,Epoch=e,Tick=Environment.TickCount,Allowed=allowed,Id=id});
+            Volatile.Write(ref current,new Snapshot{Focus=g.focus,Window=win,Epoch=e,Tick=Environment.TickCount,Allowed=allowed,ValueOnly=valueOnly,AddressBar=addressBar,BrowserOrUnknown=browserOrUnknown,Id=id});
     }
     [StructLayout(LayoutKind.Sequential)] struct Rect{public int l,t,r,b;}
     [StructLayout(LayoutKind.Sequential)] struct GuiInfo{public int size;public uint flags;public IntPtr active,focus,capture,menu,move,caret;public Rect rect;}
