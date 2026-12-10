@@ -1,9 +1,9 @@
-# VNIKey 1.1.1 - Universal English-Vietnamese
+# VNIKey 1.1.2 - Universal English-Vietnamese
 Long Ngo phát triển. Một bảng mã Unicode NFC, một kiểu gõ VNI, giao diện C# WinForms tiếng Việt, biểu tượng V vàng sáng (#FFFF00) trên nền đỏ máu (#8B0000). Rê chuột lên biểu tượng khay hệ thống để thấy lời nhắn **Yêu tiếng Việt**, ở cả chế độ V và E.
 
 ## Tải VNIKey
 
-Bản 1.1.1 cập nhật nhận diện; xem [Windows Actions](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml) để tải gói build mới khi thành công. Các liên kết dưới đây là bản 1.1.0 đã kiểm chứng.
+Bản 1.1.2 sửa lỗi lặp ký tự khi nhập trên thanh địa chỉ trình duyệt; xem [Windows Actions](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml) để tải gói build mới khi thành công. Các liên kết dưới đây là bản 1.1.0 đã kiểm chứng.
 
 [![Windows build](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml/badge.svg)](https://github.com/xulytiengviet/VNIKey/actions/runs/48443723683) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -29,6 +29,14 @@ Cảm ơn chú vì những đóng góp tiên phong cho việc đưa tiếng Vi�
 
 Mô-đun Windows TSF native đang thử nghiệm, độc lập với bộ gõ portable 1.1.0 bên trên. Giữ nguyên VNI Unicode, TypeScript và WinForms. Xem [TSF Preview](tsf/README.md), [workflow TSF](https://github.com/xulytiengviet/VNIKey/actions/workflows/tsf.yml). Chỉ dùng trong máy thử nghiệm sau khi CI thành công; không bật hook cùng TSF. Chưa xác nhận tương thích Office/browser thực tế.
 
+## Sửa lỗi thanh địa chỉ trình duyệt (1.1.2)
+
+- Regression: chu74 -> chữ; co74 -> cỡ; CHU74 -> CHỮ; CO74 -> CỠ.
+- Portable: xác minh phần âm tiết vừa gõ và vùng chọn qua UI Automation TextPattern trước khi sửa trên Chrome/Edge/Firefox. Nếu có đuôi gợi ý đang chọn, tính thêm một lần xóa vùng chọn; dùng mã quét Backspace thực, chặn lặp phím số đã xử lý.
+- Nếu trình duyệt không cung cấp TextPattern, không xác minh được con trỏ hoặc hết thời gian, giữ nguyên phím số thay vì đoán rồi xóa/chèn nhầm. Đây là cơ chế an toàn, không bảo đảm mọi thanh địa chỉ hỗ trợ VNI.
+- UIA chỉ đối chiếu tối đa 32 ký tự của âm tiết đang gõ, không đọc toàn bộ URL, không ghi log, không dùng clipboard. Không bật hai bộ gõ đồng thời.
+- TSF Preview: sửa lỗi liên kết GUID input scope. Cần kiểm tra trên Chrome/Edge/Firefox thực tế trước khi xác nhận hết lỗi.
+
 ## Anh-Việt
 Bật VNIKey bằng Chế độ hoặc Ctrl+Alt+V. Chữ cái không bị đổi nếu không có phím số VNI. Bộ lọc âm tiết bảo toàn những từ như test123, hello1, Windows11. Khi một số được diễn giải thành dấu, nhấn lại số đó ngay để hoàn tác và nhập số thật (a11 → a1). Đây là heuristic, không phải bộ phân loại ngôn ngữ hoàn hảo. Tắt bằng Ctrl+Alt+V để nhập mã/số nguyên văn. 1-5: thanh; 6-8: dấu chữ; 9: đ; 0: bỏ thanh. tie6ng1 Vie6t5 → tiếng Việt.
 
@@ -36,7 +44,7 @@ Bật VNIKey bằng Chế độ hoặc Ctrl+Alt+V. Chữ cái không bị đổi
 x86/x64: .NET Framework 4.8. ARM64 native: Windows 11, .NET Framework 4.8.1. US keyboard. Không cần Node.js khi chạy. Build với Node 22 và .NET SDK 8, developer pack thích hợp: ./build.ps1 -Arch x64 (hoặc x86, ARM64 trên máy tương ứng). Tệp dist/VNIKey-{arch}.exe và SHA256. CI đã build thành công trên cả 3 kiến trúc theo lần chạy nêu trên.
 
 ## Tương thích
-Native Edit/RichEdit; UI Automation metadata cho các ô Edit có thể sửa và bề mặt tài liệu Word _WwG khi nhà cung cấp UIA báo focus rõ ràng. Mục tiêu Word, Excel (đang sửa ô hoặc thanh công thức), Chrome/Edge/Firefox (ô nhập được UIA nhận dạng), Notepad. Không khẳng định hỗ trợ mọi app, contenteditable, ô Excel chưa vào chế độ chỉnh sửa, terminal, cửa sổ nâng quyền. Tránh ô mật khẩu; UIA không rõ thì bỏ qua. UIA cache ngắn hạn có thể trễ khi chuyển focus, không đảm bảo phát hiện mọi trường nhạy cảm; tắt VNIKey trước khi nhập thông tin nhạy cảm. Không đọc văn bản có sẵn, không ghi log, không clipboard, không mạng. SendInput có thể bị chặn hoặc khác hành vi giữa ứng dụng; không phải TSF IME. Cần kiểm tra thực tế trên Word/Excel/browser trước khi phát hành.
+Native Edit/RichEdit; UI Automation metadata cho các ô Edit có thể sửa và bề mặt tài liệu Word _WwG khi nhà cung cấp UIA báo focus rõ ràng. Mục tiêu Word, Excel (đang sửa ô hoặc thanh công thức), Chrome/Edge/Firefox (ô nhập được UIA nhận dạng), Notepad. Không khẳng định hỗ trợ mọi app, contenteditable, ô Excel chưa vào chế độ chỉnh sửa, terminal, cửa sổ nâng quyền. Tránh ô mật khẩu; UIA không rõ thì bỏ qua. UIA cache ngắn hạn có thể trễ khi chuyển focus, không đảm bảo phát hiện mọi trường nhạy cảm; tắt VNIKey trước khi nhập thông tin nhạy cảm. Không đọc toàn bộ văn bản; chỉ kiểm tra phần âm tiết đang gõ ở trình duyệt, không ghi log, không clipboard, không mạng. SendInput có thể bị chặn hoặc khác hành vi giữa ứng dụng; không phải TSF IME. Cần kiểm tra thực tế trên Word/Excel/browser trước khi phát hành.
 
 ## Kích thước
 EXE đã đạt 28.5-29 KiB qua CI; mục tiêu RAM <30 MB chưa được đo. Chưa kiểm thử tương thích Office thực tế. TSF đang được thử nghiệm riêng cho tích hợp composition native. Bảng luật TypeScript sinh C# và ICO lúc build; runtime C# dùng fixture chung. Không đóng gói framework.

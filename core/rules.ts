@@ -50,7 +50,7 @@ export const cases: [string,string,string|null][] = [
  ["hoa","2","hòa"],["hoan","2","hoàn"],["nguoi","7","ngươi"],["ngươi","2","người"],
  ["quoc","6","quôc"],["quôc","1","quốc"],["D","9","Đ"],["A","8","Ă"],["Ă","5","Ặ"],
  ["tiếng","0","tiêng"],["abc","9",null],["xyz","6",null],["","1",null],
- ["á","1",null],["a","9",null],["b","1",null],["quơ","7",null],["quy","3","quỷ"],["hello","1",null],["test","1",null],["word","1",null],["Excel","1",null],["Windows","1",null],["Python","1",null],["đ","1",null],["tie","6","tiê"],["Vie","6","Viê"]
+ ["á","1",null],["a","9",null],["b","1",null],["quơ","7",null],["quy","3","quỷ"],["hello","1",null],["test","1",null],["word","1",null],["Excel","1",null],["Windows","1",null],["Python","1",null],["đ","1",null],["tie","6","tiê"],["Vie","6","Viê"],["chu","7","chư"],["chư","4","chữ"],["co","7","cơ"],["cơ","4","cỡ"],["CHU","7","CHƯ"],["CHƯ","4","CHỮ"],["CO","7","CƠ"],["CƠ","4","CỠ"]
 ];
 for(const [w,k,e] of cases) assert.equal(apply(w,k),e,w+"+"+k);
 if(process.argv.includes("--generate")) {

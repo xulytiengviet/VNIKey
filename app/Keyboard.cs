@@ -11,7 +11,8 @@ internal sealed class Keyboard : IDisposable {
     string word="", previous="";
     char previousDigit; int focusEpoch;
     FocusGuard guard;
-    bool overflow;
+    bool overflow, browser;
+    int eatenDigit;
     internal Keyboard(){keyboardProc=OnKey;mouseProc=OnMouse;}
     internal bool Enabled=>keyboard!=IntPtr.Zero;
     internal bool Start(){
@@ -25,19 +26,22 @@ internal sealed class Keyboard : IDisposable {
     internal void Stop(){
         if(keyboard!=IntPtr.Zero)UnhookWindowsHookEx(keyboard);
         if(mouse!=IntPtr.Zero)UnhookWindowsHookEx(mouse);
-        keyboard=mouse=focus=IntPtr.Zero;guard?.Dispose();guard=null;Reset();
+        keyboard=mouse=focus=IntPtr.Zero;eatenDigit=0;guard?.Dispose();guard=null;Reset();
     }
     void Reset(){word="";overflow=false;ClearUndo();}
     void ClearUndo(){previous="";previousDigit='\0';}
     public void Dispose()=>Stop();
     static bool Down(int vk)=>(GetAsyncKeyState(vk)&0x8000)!=0;
     IntPtr CurrentEdit(){
+        browser=false;
         uint thread=GetWindowThreadProcessId(GetForegroundWindow(),IntPtr.Zero);
         if(thread==0||((long)GetKeyboardLayout(thread)&0xffff)!=0x0409)return IntPtr.Zero;
         var g=new GuiInfo{size=Marshal.SizeOf(typeof(GuiInfo))};
         if(!GetGUIThreadInfo(thread,ref g)||g.focus==IntPtr.Zero)return IntPtr.Zero;
         var cls=new StringBuilder(64);GetClassName(g.focus,cls,cls.Capacity);
         string s=cls.ToString();
+        var top=new StringBuilder(64);GetClassName(GetForegroundWindow(),top,top.Capacity);
+        browser=IsBrowserClass(s)||IsBrowserClass(top.ToString());
         if(!s.Equals("Edit",StringComparison.OrdinalIgnoreCase)&&!s.StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase)) {
             return guard!=null&&guard.Allows(g.focus,GetForegroundWindow())?g.focus:IntPtr.Zero;
         }
@@ -46,16 +50,30 @@ internal sealed class Keyboard : IDisposable {
         if(SendMessageTimeout(g.focus,0x00D2,IntPtr.Zero,IntPtr.Zero,2,20,out IntPtr password)==IntPtr.Zero||password!=IntPtr.Zero)return IntPtr.Zero;
         return g.focus;
     }
+    static bool IsBrowserClass(string s)=>s.StartsWith("Chrome_",StringComparison.OrdinalIgnoreCase)||s.StartsWith("Mozilla",StringComparison.OrdinalIgnoreCase);
+    // A selected autocomplete tail must be deleted before deleting typed characters.
+    internal static int DeleteCount(string before,string after,bool selected){
+        int common=0;while(common<before.Length&&common<after.Length&&before[common]==after[common])common++;
+        return before.Length-common+(selected?1:0);
+    }
+    internal static int SelfTest(){
+        if(DeleteCount("chu","chư",false)!=1||DeleteCount("chu","chư",true)!=2||DeleteCount("chư","chữ",true)!=2||DeleteCount("co","cơ",false)!=1||DeleteCount("cơ","cỡ",true)!=2)return 101;
+        return 0;
+    }
     IntPtr OnMouse(int n,IntPtr w,IntPtr l){
         long msg=w.ToInt64();if(n>=0&&(msg==0x201||msg==0x204||msg==0x207||msg==0x20B||msg==0x20A)){Reset();guard?.Invalidate();}
         return CallNextHookEx(mouse,n,w,l);
     }
     IntPtr OnKey(int n,IntPtr w,IntPtr l){
-        if(n<0||(w.ToInt64()!=0x100&&w.ToInt64()!=0x104))return CallNextHookEx(keyboard,n,w,l);
+        if(n<0)return CallNextHookEx(keyboard,n,w,l);
+        long message=w.ToInt64();
+        if(message!=0x100&&message!=0x104&&message!=0x101&&message!=0x105)return CallNextHookEx(keyboard,n,w,l);
         try {
             var k=(KeyData)Marshal.PtrToStructure(l,typeof(KeyData));
             if((k.flags&0x10)!=0){if(k.extra.ToUInt64()!=Marker)Reset();return CallNextHookEx(keyboard,n,w,l);}
             int vk=(int)k.vk;
+            if(message==0x101||message==0x105){if(eatenDigit==vk){eatenDigit=0;return new IntPtr(1);}return CallNextHookEx(keyboard,n,w,l);}
+            if(eatenDigit==vk)return new IntPtr(1);
             if(vk==0x10||vk==0xA0||vk==0xA1)return CallNextHookEx(keyboard,n,w,l);
             if(Down(0x11)||Down(0x12)||Down(0x5B)||Down(0x5C)){Reset();guard?.Invalidate();return CallNextHookEx(keyboard,n,w,l);}
             IntPtr now=CurrentEdit();int epoch=guard?.Epoch??0;if(now!=focus||epoch!=focusEpoch){Reset();focus=now;focusEpoch=epoch;}
@@ -73,13 +91,21 @@ internal sealed class Keyboard : IDisposable {
                 string next=undo?previous+digit:Engine.Apply(word,digit);
                 if(next!=null){
                     int common=0;while(common<word.Length&&common<next.Length&&word[common]==next[common])common++;
-                    int count=2*(word.Length-common+next.Length-common),i=0;
+                    bool selected=false;
+                    if(browser){
+                        // Read-only bounded probe on the UIA worker. Unknown selection => pass digit unchanged.
+                        int verified=guard?.VerifySuffix(now,GetForegroundWindow(),word)??-1;
+                        if(verified<0||CurrentEdit()!=now||(guard?.Epoch??0)!=epoch){Reset();return CallNextHookEx(keyboard,n,w,l);}
+                        selected=verified==1;
+                    }
+                    int deletes=DeleteCount(word,next,selected);
+                    int count=2*(deletes+next.Length-common),i=0;
                     var events=new Input[count];
-                    for(int j=common;j<word.Length;j++){events[i++]=Key(8,0,0);events[i++]=Key(8,0,2);}
+                    for(int j=0;j<deletes;j++){events[i++]=Key(0,0x0e,8);events[i++]=Key(0,0x0e,10);}
                     for(int j=common;j<next.Length;j++){events[i++]=Key(0,next[j],4);events[i++]=Key(0,next[j],6);}
                     uint sent=SendInput((uint)events.Length,events,Marshal.SizeOf(typeof(Input)));
-                    if(sent==events.Length){if(undo)Reset();else{previous=word;previousDigit=digit;word=next;}return new IntPtr(1);}
-                    Reset();if(sent>0)return new IntPtr(1);
+                    if(sent==events.Length){eatenDigit=vk;if(undo)Reset();else{previous=word;previousDigit=digit;word=next;}return new IntPtr(1);}
+                    Reset();if(sent>0){eatenDigit=vk;return new IntPtr(1);}
                 } else Reset();
             } else {Reset();if(vk==9||vk==13||vk==27||(vk>=33&&vk<=40)||vk==46)guard?.Invalidate();}
         }catch{Reset();}

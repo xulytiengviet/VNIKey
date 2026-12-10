@@ -6,7 +6,7 @@ using System.Windows.Forms;
 namespace VNIKey {
 internal static class Program {
     [STAThread] static int Main(string[] args) {
-        if(args.Length==1&&args[0]=="--self-test")return Engine.SelfTest();
+        if(args.Length==1&&args[0]=="--self-test"){int result=Engine.SelfTest();return result!=0?result:Keyboard.SelfTest();}
         using(var one=new Mutex(true,"Local\\VNIKey.SingleInstance",out bool first)){
             if(!first)return 0;
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
@@ -23,7 +23,7 @@ internal sealed class MainForm : Form {
     readonly ToolStripMenuItem toggle=new ToolStripMenuItem();
     bool exiting,hotkey;
     public MainForm(){
-        Text="VNIKey 1.1.1";Icon=logo;Font=new Font("Segoe UI",9F);
+        Text="VNIKey 1.1.2";Icon=logo;Font=new Font("Segoe UI",9F);
         AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(448,310);
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
         var control=new GroupBox{Text="Điều khiển",Location=new Point(10,8),Size=new Size(330,104)};
