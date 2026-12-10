@@ -13,6 +13,7 @@ internal sealed class FocusGuard : IDisposable {
         internal int Epoch, Tick;
         internal bool Allowed, ValueOnly, AddressBar, BrowserOrUnknown;
         internal int[] Id;
+        internal string Reason;
     }
     sealed class Probe {
         internal IntPtr Focus, Window;
@@ -98,10 +99,15 @@ internal sealed class FocusGuard : IDisposable {
     volatile bool stop;
     internal int Epoch=>Volatile.Read(ref epoch);
     internal void Start(){var worker=new Thread(Run){IsBackground=true,Name="VNIKey focus metadata"};worker.SetApartmentState(ApartmentState.MTA);worker.Start();}
-    internal void Invalidate(){Interlocked.Increment(ref epoch);Volatile.Write(ref current,null);}
+    internal void Invalidate(){Interlocked.Increment(ref epoch);Volatile.Write(ref current,null);wake.Set();}
     internal bool Allows(IntPtr focus,IntPtr window){
         var s=Volatile.Read(ref current);
         return s!=null&&s.Allowed&&s.Focus==focus&&s.Window==window&&s.Epoch==Epoch&&unchecked(Environment.TickCount-s.Tick)<500;
+    }
+    internal string Describe(IntPtr focus,IntPtr window){
+        var s=Volatile.Read(ref current);
+        if(s==null||s.Focus!=focus||s.Window!=window||s.Epoch!=Epoch||unchecked(Environment.TickCount-s.Tick)>=500)return "UIA chưa sẵn sàng hoặc focus thay đổi";
+        return s.Reason??"UIA không xác định";
     }
     public void Dispose(){stop=true;Invalidate();wake.Set();}
     void Run(){
@@ -140,17 +146,20 @@ internal sealed class FocusGuard : IDisposable {
         object enabled=a.GetCurrentPropertyValue(AutomationElement.IsEnabledProperty,true);
         object hasFocus=a.GetCurrentPropertyValue(AutomationElement.HasKeyboardFocusProperty,true);
         bool allowed=false,valueOnly=false,addressBar=false,browserOrUnknown=true;
+        string reason="UIA: mật khẩu hoặc trạng thái focus/enable không xác minh";
         if(password is bool p&&!p&&enabled is bool en&&en&&hasFocus is bool f&&f){
             allowed=Editable(a);
+            reason=allowed?"UIA: vùng nhập cho phép":"UIA: thiếu metadata vùng nhập có thể sửa";
             if(allowed){
                 addressBar=IsAddressBar(a);
                 browserOrUnknown=BrowserOrUnknown(a);
                 if(Equals(a.Current.ControlType,ControlType.Edit)&&a.TryGetCurrentPattern(ValuePattern.Pattern,out object value)&&!((ValuePattern)value).Current.IsReadOnly)
                     valueOnly=!a.TryGetCurrentPattern(TextPattern.Pattern,out _);
+                reason=valueOnly?(addressBar||browserOrUnknown?"UIA: ValuePattern, fallback bị hạn chế":"UIA: ValuePattern không có TextPattern"):"UIA: vùng nhập cần xác minh TextPattern";
             }
         }
         if(!stop&&Epoch==e&&GetForegroundWindow()==win)
-            Volatile.Write(ref current,new Snapshot{Focus=g.focus,Window=win,Epoch=e,Tick=Environment.TickCount,Allowed=allowed,ValueOnly=valueOnly,AddressBar=addressBar,BrowserOrUnknown=browserOrUnknown,Id=id});
+            Volatile.Write(ref current,new Snapshot{Focus=g.focus,Window=win,Epoch=e,Tick=Environment.TickCount,Allowed=allowed,ValueOnly=valueOnly,AddressBar=addressBar,BrowserOrUnknown=browserOrUnknown,Id=id,Reason=reason});
     }
     [StructLayout(LayoutKind.Sequential)] struct Rect{public int l,t,r,b;}
     [StructLayout(LayoutKind.Sequential)] struct GuiInfo{public int size;public uint flags;public IntPtr active,focus,capture,menu,move,caret;public Rect rect;}

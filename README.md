@@ -1,9 +1,9 @@
-# VNIKey 1.3.0 - Universal Compatibility Engine
+# VNIKey 1.3.1 - Universal Compatibility Engine
 Long Ngo phát triển. Một bảng mã Unicode NFC, một kiểu gõ VNI, giao diện C# WinForms tiếng Việt, biểu tượng V vàng sáng (#FFFF00) trên nền đỏ máu (#8B0000). Rê chuột lên biểu tượng khay hệ thống để thấy lời nhắn **Yêu tiếng Việt**, ở cả chế độ V và E.
 
 ## Tải VNIKey
 
-Bản 1.3.0 bổ sung bộ định tuyến nhập liệu và chế độ tương thích thử nghiệm; xem [Windows Actions](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml) để tải gói build mới khi thành công. Các liên kết dưới đây là bản 1.1.0 đã kiểm chứng.
+Bản 1.3.1 bổ sung chẩn đoán Zalo PC và làm mới focus tức thì; xem [Windows Actions](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml) để tải gói build mới khi thành công. Các liên kết dưới đây là bản 1.1.0 đã kiểm chứng.
 
 [![Windows build](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml/badge.svg)](https://github.com/xulytiengviet/VNIKey/actions/runs/48443723683) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -44,6 +44,12 @@ Mục tiêu: Zalo PC/Web, Messenger, Telegram, WhatsApp Web, ChatGPT, Gemini, Cl
 Portable hỗ trợ thêm UIA Edit/Document/Custom/Pane khi metadata xác nhận trường có thể sửa, có focus, không phải mật khẩu. Trước khi thay dấu, kiểm tra tối đa 32 ký tự của âm tiết vừa gõ tại caret bằng TextPattern. Vùng chọn không rõ bị bỏ qua; chỉ thanh địa chỉ nhận dạng rõ mới được xử lý đuôi autocomplete. Nếu app không cung cấp TextPattern hoặc metadata đầy đủ, giữ nguyên phím số thay vì xóa nhầm. TSF native là đường nhập liệu ưu tiên cho app có hỗ trợ TSF; không bật đồng thời portable. Không đọc toàn bộ nội dung chat, không ghi log, không tự gửi tin nhắn.
 
 Bản 1.1.2 đã build PASS cả 3 kiến trúc Portable và TSF ([Portable CI](https://github.com/xulytiengviet/VNIKey/actions/runs/48447731488), [TSF CI](https://github.com/xulytiengviet/VNIKey/actions/runs/48447731382)). Bản 1.2.0 đã build PASS cả Portable và TSF trên ba kiến trúc (runs 48452727429 và 48452727373). Chưa xác minh trực tiếp từng nền tảng. Xem [ma trận kiểm thử](tests/chat-matrix.md).
+
+## Zalo PC - chẩn đoán 1.3.1
+
+Bản 1.3.0 đã build PASS trên 3 kiến trúc Portable ([CI](https://github.com/xulytiengviet/VNIKey/actions/runs/48453936791)) và TSF ([CI](https://github.com/xulytiengviet/VNIKey/actions/runs/48453936900)). Chưa xác minh Zalo thực tế. Bản 1.3.1 đánh thức worker ngay khi focus đổi, phân biệt nguyên nhân UIA và giữ kết quả lần gõ phím số gần nhất để menu chẩn đoán không ghi đè kết quả khi đổi cửa sổ. Không ghi nội dung chat, không đọc trường mật khẩu.
+
+Thử riêng Portable hoặc TSF. Với Portable, chọn V, gõ chu74 trong bản nháp Zalo PC, mở Chẩn đoán nhập liệu. Nếu metadata không đủ, không ép hook. Với TSF, cài DLL đúng kiến trúc tiến trình Zalo, chọn profile qua Win+Space và thoát Portable. Xem [hướng dẫn chẩn đoán](tests/zalo-pc.md).
 
 ## Universal Compatibility Engine (1.3.0)
 

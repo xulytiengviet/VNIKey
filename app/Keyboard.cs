@@ -15,9 +15,11 @@ internal sealed class Keyboard : IDisposable {
     readonly bool[] eatenDigits=new bool[256];
     IntPtr layout;
     internal bool Compatibility {get;private set;}
-    internal string LastStatus {get;private set;}="Chưa nhập liệu";
+    internal string LastStatus {get;private set;}="Chưa có lần xử lý phím số";
+    string focusReason="Chưa xác định vùng nhập";
+    bool diagnosticDigit;
     internal void SetCompatibility(bool enabled){Compatibility=enabled;Reset();}
-    void Status(string value){LastStatus=value;}
+    void Status(string value){if(diagnosticDigit)LastStatus=value;}
     internal Keyboard(){keyboardProc=OnKey;mouseProc=OnMouse;}
     internal bool Enabled=>keyboard!=IntPtr.Zero;
     internal bool Start(){
@@ -38,24 +40,25 @@ internal sealed class Keyboard : IDisposable {
     public void Dispose()=>Stop();
     static bool Down(int vk)=>(GetAsyncKeyState(vk)&0x8000)!=0;
     IntPtr CurrentEdit(){
-        needsProbe=false;
+        needsProbe=false;focusReason="Không có cửa sổ nhập liệu";
         uint thread=GetWindowThreadProcessId(GetForegroundWindow(),IntPtr.Zero);
         if(thread==0)return IntPtr.Zero;
         IntPtr activeLayout=GetKeyboardLayout(thread);
         if(activeLayout!=layout){Reset();layout=activeLayout;}
-        if(activeLayout==IntPtr.Zero)return IntPtr.Zero;
+        if(activeLayout==IntPtr.Zero){focusReason="Không lấy được layout bàn phím";return IntPtr.Zero;}
         var g=new GuiInfo{size=Marshal.SizeOf(typeof(GuiInfo))};
-        if(!GetGUIThreadInfo(thread,ref g)||g.focus==IntPtr.Zero)return IntPtr.Zero;
+        if(!GetGUIThreadInfo(thread,ref g)||g.focus==IntPtr.Zero){focusReason="Windows không cung cấp HWND focus";return IntPtr.Zero;}
         var cls=new StringBuilder(64);GetClassName(g.focus,cls,cls.Capacity);
         string s=cls.ToString();
         if(!s.Equals("Edit",StringComparison.OrdinalIgnoreCase)&&!s.StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase)) {
             needsProbe=true;
+            focusReason=guard?.Describe(g.focus,GetForegroundWindow())??"UIA chưa khởi động";
             return guard!=null&&guard.Allows(g.focus,GetForegroundWindow())?g.focus:IntPtr.Zero;
         }
-        int style=GetWindowLong(g.focus,-16);if((style&0x20)!=0||(style&0x800)!=0)return IntPtr.Zero;
+        int style=GetWindowLong(g.focus,-16);if((style&0x20)!=0||(style&0x800)!=0){focusReason="Win32: mật khẩu hoặc chỉ đọc";return IntPtr.Zero;}
         // A password character may be set dynamically even when the style is absent.
-        if(SendMessageTimeout(g.focus,0x00D2,IntPtr.Zero,IntPtr.Zero,2,20,out IntPtr password)==IntPtr.Zero||password!=IntPtr.Zero)return IntPtr.Zero;
-        return g.focus;
+        if(SendMessageTimeout(g.focus,0x00D2,IntPtr.Zero,IntPtr.Zero,2,20,out IntPtr password)==IntPtr.Zero||password!=IntPtr.Zero){focusReason="Win32: không xác minh được trường không mật khẩu";return IntPtr.Zero;}
+        focusReason="Win32: vùng Edit/RichEdit";return g.focus;
     }
     // Only layouts whose actual VK mapping matches ASCII are supported by this hook.
     static bool MatchesAscii(int vk,IntPtr hkl){
@@ -90,10 +93,11 @@ internal sealed class Keyboard : IDisposable {
             if(vk<0||vk>=256)return CallNextHookEx(keyboard,n,w,l);
             if(message==0x101||message==0x105){if(eatenDigits[vk]){eatenDigits[vk]=false;return new IntPtr(1);}return CallNextHookEx(keyboard,n,w,l);}
             if(eatenDigits[vk])return new IntPtr(1);
+            diagnosticDigit=((vk>=0x30&&vk<=0x39)||(vk>=0x60&&vk<=0x69))&&!Down(0x10);
             if(vk==0x10||vk==0xA0||vk==0xA1)return CallNextHookEx(keyboard,n,w,l);
             if(Down(0x11)||Down(0x12)||Down(0x5B)||Down(0x5C)){Reset();guard?.Invalidate();return CallNextHookEx(keyboard,n,w,l);}
             IntPtr now=CurrentEdit();int epoch=guard?.Epoch??0;if(now!=focus||epoch!=focusEpoch){Reset();focus=now;focusEpoch=epoch;}
-            if(now==IntPtr.Zero){Status("Vùng nhập chưa được xác minh");Reset();return CallNextHookEx(keyboard,n,w,l);}
+            if(now==IntPtr.Zero){Status(focusReason);Reset();return CallNextHookEx(keyboard,n,w,l);}
             bool shift=Down(0x10);
             if(vk>=0x41&&vk<=0x5A){
                 if(!MatchesAscii(vk,layout)){Status("Layout không tương thích ASCII");Reset();return CallNextHookEx(keyboard,n,w,l);}
@@ -108,6 +112,7 @@ internal sealed class Keyboard : IDisposable {
                 bool undo=previousDigit==digit&&previous.Length>0;
                 string next=undo?previous+digit:Engine.Apply(word,digit);
                 if(next!=null){
+                    Status("Đã tính dấu VNI - đang kiểm tra đường nhập");
                     int common=0;while(common<word.Length&&common<next.Length&&word[common]==next[common])common++;
                     bool selected=false;
                     if(needsProbe){
@@ -128,11 +133,11 @@ internal sealed class Keyboard : IDisposable {
                     for(int j=common;j<next.Length;j++){events[i++]=Key(0,next[j],4);events[i++]=Key(0,next[j],6);}
                     uint sent=SendInput((uint)events.Length,events,Marshal.SizeOf(typeof(Input)));
                     if(sent!=events.Length)Status("Windows từ chối một phần hoặc toàn bộ Unicode");
-                    if(sent==events.Length){eatenDigits[vk]=true;if(undo)Reset();else{previous=word;previousDigit=digit;word=next;}return new IntPtr(1);}
+                    if(sent==events.Length){Status("SendInput đã nhận đủ sự kiện - chưa xác minh hiển thị");eatenDigits[vk]=true;if(undo)Reset();else{previous=word;previousDigit=digit;word=next;}return new IntPtr(1);}
                     Reset();if(sent>0){eatenDigits[vk]=true;return new IntPtr(1);}
-                } else Reset();
+                } else {Status(word.Length==0?"Bộ đệm âm tiết rỗng - focus chưa sẵn sàng hoặc đã reset":"Không có phép biến đổi VNI hợp lệ");Reset();}
             } else {Reset();if(vk==9||vk==13||vk==27||(vk>=33&&vk<=40)||vk==46)guard?.Invalidate();}
-        }catch{Reset();}
+        }catch{Status("Ngoại lệ trong đường nhập - đã reset");Reset();}
         return CallNextHookEx(keyboard,n,w,l);
     }
     static Input Key(ushort vk,ushort scan,uint flags)=>new Input{type=1,data=new Union{key=new KeyInput{vk=vk,scan=scan,flags=flags,extra=new UIntPtr(Marker)}}};

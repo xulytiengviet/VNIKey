@@ -24,7 +24,7 @@ internal sealed class MainForm : Form {
     readonly ToolStripMenuItem compatibility=new ToolStripMenuItem("Tương thích thử nghiệm");
     bool exiting,hotkey;
     public MainForm(){
-        Text="VNIKey 1.3.0";Icon=logo;Font=new Font("Segoe UI",9F);
+        Text="VNIKey 1.3.1";Icon=logo;Font=new Font("Segoe UI",9F);
         AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(448,310);
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
         var control=new GroupBox{Text="Điều khiển",Location=new Point(10,8),Size=new Size(330,104)};
@@ -52,7 +52,7 @@ internal sealed class MainForm : Form {
             engine.SetCompatibility(enable);compatibility.Checked=enable;
         };
         menu.Items.Add(compatibility);
-        menu.Items.Add("Chẩn đoán nhập liệu",null,(s,e)=>MessageBox.Show(engine.LastStatus,"VNIKey - Chẩn đoán"));
+        menu.Items.Add("Chẩn đoán nhập liệu",null,(s,e)=>MessageBox.Show("Kết quả lần gõ phím số gần nhất:\n"+engine.LastStatus+"\n\nTương thích: "+(engine.Compatibility?"Bật":"Tắt"),"VNIKey - Chẩn đoán"));
         menu.Items.Add("Bảng điều khiển",null,(s,e)=>ShowPanel());menu.Items.Add("Thoát",null,(s,e)=>Exit());
         tray.Icon=logo;tray.Text="Yêu tiếng Việt";tray.ContextMenuStrip=menu;tray.Visible=true;tray.DoubleClick+=(s,e)=>ShowPanel();
         Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized)Hide();};
