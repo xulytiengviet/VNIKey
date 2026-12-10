@@ -1,13 +1,18 @@
+param([ValidateSet("x86","x64","ARM64")][string]$Arch="x64")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 node --experimental-strip-types core/rules.ts --generate
 if ($LASTEXITCODE -ne 0) { throw "TypeScript tests failed" }
-dotnet build app/VNIKey.csproj -c Release
+$tfm = if ($Arch -eq "ARM64") {"net481"} else {"net48"}
+dotnet build app/VNIKey.csproj -c Release "-p:PlatformTarget=$Arch" "-p:TargetFramework=$tfm"
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
-$exe = Join-Path $PSScriptRoot "app/bin/Release/net48/VNIKey.exe"
+$exe = Join-Path $PSScriptRoot "app/bin/Release/$tfm/VNIKey.exe"
 $p = Start-Process -FilePath $exe -ArgumentList "--self-test" -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "C# parity test failed: $($p.ExitCode)" }
 $size = (Get-Item $exe).Length
-Write-Host "EXE: $size bytes; TypeScript and C# parity tests passed."
 if ($size -gt 102400) { throw "EXE exceeds 100 KiB budget" }
-Get-FileHash $exe -Algorithm SHA256
+New-Item -ItemType Directory -Force dist | Out-Null
+$name = "VNIKey-$($Arch.ToLowerInvariant()).exe"
+Copy-Item $exe "dist/$name" -Force
+(Get-FileHash "dist/$name" -Algorithm SHA256).Hash | Set-Content "dist/$name.sha256"
+Write-Host "$name : $size bytes; parity passed"

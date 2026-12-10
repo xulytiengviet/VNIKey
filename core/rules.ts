@@ -8,6 +8,8 @@ function row(c: string) { return rows.find(s=>s.includes(c)); }
 function base(c: string) { return row(c)?.[0].toLowerCase() ?? c.toLowerCase(); }
 function tone(c: string) { return row(c)?.indexOf(c) ?? 0; }
 function mark(c: string,t: number) { return row(c)?.[t] ?? c; }
+const grammar = "^(?:(?:ngh|ng|gh|gi|ch|kh|nh|ph|th|tr|qu|[bcdghklmnpqrstvxđ])?[aeiouy]{1,3}(?:ch|ng|nh|[cmnpt])?|[dđ])$";
+function eligible(word: string) { return new RegExp(grammar).test(word.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()); }
 function target(a: string[]) {
   const v = a.map((c,i)=>row(c)?i:-1).filter(i=>i>=0);
   if(v.length>1 && v[0]===1 && v[1]===2 && ((base(a[0])==="q"&&base(a[1])==="u")||(base(a[0])==="g"&&base(a[1])==="i"))) v.shift();
@@ -21,7 +23,7 @@ function shape(c: string, pairs: string) {
   const n=pairs[i+1]; return mark(c===c.toUpperCase()?n.toUpperCase():n,tone(c));
 }
 export function apply(word: string,key: string): string | null {
-  if(!word || word.length>32 || !/^[0-9]$/.test(key)) return null;
+  if(!word || word.length>32 || !/^[0-9]$/.test(key) || !eligible(word)) return null;
   const a=[...word.normalize("NFC")]; const old=a.map(tone).find(t=>t>0)??0;
   if(key==="9") { if(a[0]==="d"||a[0]==="D") a[0]=a[0]==="d"?"đ":"Đ"; }
   else if(key==="0"||"12345".includes(key)) {
@@ -48,13 +50,13 @@ const cases: [string,string,string|null][] = [
  ["hoa","2","hòa"],["hoan","2","hoàn"],["nguoi","7","ngươi"],["ngươi","2","người"],
  ["quoc","6","quôc"],["quôc","1","quốc"],["D","9","Đ"],["A","8","Ă"],["Ă","5","Ặ"],
  ["tiếng","0","tiêng"],["abc","9",null],["xyz","6",null],["","1",null],
- ["á","1",null],["a","9",null],["b","1",null],["quơ","7",null],["quy","3","quỷ"]
+ ["á","1",null],["a","9",null],["b","1",null],["quơ","7",null],["quy","3","quỷ"],["hello","1",null],["test","1",null],["word","1",null],["Excel","1",null],["Windows","1",null],["Python","1",null],["đ","1",null],["tie","6","tiê"],["Vie","6","Viê"]
 ];
 for(const [w,k,e] of cases) assert.equal(apply(w,k),e,w+"+"+k);
 if(process.argv.includes("--generate")) {
   mkdirSync("app/Generated",{recursive:true});
   const q=(s:string|null)=>s===null?"null":JSON.stringify(s);
-  writeFileSync("app/Generated/Rules.g.cs","// Generated from core/rules.ts; do not edit.\nnamespace VNIKey { internal static class Rules { internal static readonly string[] Rows = {"+rows.map(q).join(",")+"}; internal static readonly string[] Shapes = {"+[shapes["6"],shapes["7"],shapes["8"]].map(q).join(",")+"}; internal static readonly string[,] Cases = {"+cases.map(c=>"{"+c.map(q).join(",")+"}").join(",")+"}; } }\n");
+  writeFileSync("app/Generated/Rules.g.cs","// Generated from core/rules.ts; do not edit.\nnamespace VNIKey { internal static class Rules { internal const string Grammar = "+q(grammar)+"; internal static readonly string[] Rows = {"+rows.map(q).join(",")+"}; internal static readonly string[] Shapes = {"+[shapes["6"],shapes["7"],shapes["8"]].map(q).join(",")+"}; internal static readonly string[,] Cases = {"+cases.map(c=>"{"+c.map(q).join(",")+"}").join(",")+"}; } }\n");
   // ICO, 32x32 BGRA, red field with a yellow V. No external image dependency.
   const n=32, xor=n*n*4, mask=n*4, ico=Buffer.alloc(22+40+xor+mask);
   ico.writeUInt16LE(1,2); ico.writeUInt16LE(1,4); ico[6]=n; ico[7]=n;

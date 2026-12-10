@@ -1,32 +1,14 @@
-# VNIKey 1.0.0 — Bộ gõ tiếng Việt siêu nhẹ
+# VNIKey 1.1.0 — Universal English–Vietnamese
+Long Ngo phát triển. Một bảng mã Unicode NFC, một kiểu gõ VNI, giao diện C# WinForms tiếng Việt, biểu tượng V vàng nền đỏ.
 
-Một kiểu gõ VNI, một bảng mã Unicode NFC, giao diện C# WinForms tiếng Việt. Biểu tượng chữ V vàng nền đỏ. Long Ngo phát triển.
+## Anh–Việt
+Bật VNIKey bằng Chế độ hoặc Ctrl+Alt+V. Chữ cái không bị đổi nếu không có phím số VNI. Bộ lọc âm tiết bảo toàn những từ như test123, hello1, Windows11. Khi một số được diễn giải thành dấu, nhấn lại số đó ngay để hoàn tác và nhập số thật (a11 → a1). Đây là heuristic, không phải bộ phân loại ngôn ngữ hoàn hảo. Tắt bằng Ctrl+Alt+V để nhập mã/số nguyên văn. 1–5: thanh; 6–8: dấu chữ; 9: đ; 0: bỏ thanh. tie6ng1 Vie6t5 → tiếng Việt.
 
-## Sử dụng
-Windows 10/11, .NET Framework 4.8 có sẵn hoặc được cài đặt, bàn phím US. Tải artifact từ Actions sau khi build thành công, giải nén rồi chạy VNIKey.exe. Bật bằng nút Chế độ hoặc Ctrl+Alt+V. Đóng ẩn cửa sổ xuống khay; Thoát dừng tiến trình. Không tự khởi động, không yêu cầu quyền quản trị. Mặc định tắt để người dùng chủ động bật.
+## Windows
+x86/x64: .NET Framework 4.8. ARM64 native: Windows 11, .NET Framework 4.8.1. US keyboard. Không cần Node.js khi chạy. Build với Node 22 và .NET SDK 8, developer pack thích hợp: ./build.ps1 -Arch x64 (hoặc x86, ARM64 trên máy tương ứng). Tệp dist/VNIKey-{arch}.exe và SHA256. CI dùng ma trận 3 kiến trúc; chưa coi kết quả là đạt cho đến khi chạy xong.
 
-| Phím | Chức năng |
-|---|---|
-| 1,2,3,4,5 | sắc, huyền, hỏi, ngã, nặng |
-| 6 | â, ê, ô |
-| 7 | ơ, ư, ươ |
-| 8 | ă |
-| 9 | đ |
-| 0 | bỏ thanh điệu |
+## Tương thích
+Native Edit/RichEdit; UI Automation metadata cho các ô Edit có thể sửa và bề mặt tài liệu Word _WwG khi nhà cung cấp UIA báo focus rõ ràng. Mục tiêu Word, Excel (đang sửa ô hoặc thanh công thức), Chrome/Edge/Firefox (ô nhập được UIA nhận dạng), Notepad. Không khẳng định hỗ trợ mọi app, contenteditable, ô Excel chưa vào chế độ chỉnh sửa, terminal, cửa sổ nâng quyền. Tránh ô mật khẩu; UIA không rõ thì bỏ qua. UIA cache ngắn hạn có thể trễ khi chuyển focus, không đảm bảo phát hiện mọi trường nhạy cảm; tắt VNIKey trước khi nhập thông tin nhạy cảm. Không đọc văn bản có sẵn, không ghi log, không clipboard, không mạng. SendInput có thể bị chặn hoặc khác hành vi giữa ứng dụng; không phải TSF IME. Cần kiểm tra thực tế trên Word/Excel/browser trước khi phát hành.
 
-Ví dụ: tie6ng1 Vie6t5 → tiếng Việt; d9uo7ng2 → đường. Gõ dấu sau phần âm tiết phù hợp; chưa hỗ trợ mọi biến thể gõ tự do. Chữ hoa được giữ nguyên. Không chuyển mã hoặc sửa chính tả bằng AI.
-
-## Kiến trúc
-- core/rules.ts: bảng quy tắc, máy tham chiếu TypeScript, test, sinh C# và ICO lúc build.
-- app/Engine.cs: thực thi native CLR bằng bảng sinh từ TS; kiểm tra đồng nhất với các ca tham chiếu.
-- app/Keyboard.cs: xử lý cục bộ từng âm tiết tối đa 32 ký tự, không ghi log/clipboard/network.
-- app/Program.cs: giao diện và tray icon.
-- build.ps1: sinh mã, build, kiểm thử, đo EXE, SHA256.
-
-Node.js 22 và .NET SDK 8 chỉ cần trên máy build; chạy PowerShell: ./build.ps1. Runtime dùng .NET Framework 4.8 của Windows, không đóng gói framework. Dung lượng EXE mục tiêu <=100 KiB, RAM <30 MB là mục tiêu chưa kiểm chứng, cần đo Private Bytes/Working Set trên Windows thực. Không tuyên bố EXE vài KB hoặc hỗ trợ mọi ứng dụng.
-
-## Giới hạn và riêng tư
-Phiên bản đầu chỉ bật xử lý trên ô Win32 Edit/RichEdit không đặt mật khẩu, không đọc nội dung ô nhập. Trình duyệt, Office, ứng dụng UI tùy chỉnh, cửa sổ nâng quyền và TSF chưa được hỗ trợ/kiểm chứng. Không nhập cùng bộ gõ khác. Hook chỉ cài khi người dùng bật, không lưu văn bản, đặt lại khi đổi focus, bấm chuột, phím điều hướng hoặc tổ hợp phím. Chèn Unicode qua SendInput có giới hạn; ứng dụng có thể từ chối. Chưa kiểm thử tích hợp thực tế, chữ có thể lệch nếu ứng dụng thay đổi caret/selection bằng chương trình. Nếu có lỗi, tắt bộ gõ và nhập lại. Không dùng ở trường nhạy cảm.
-
-## Kiểm thử
-Workflow Windows chạy ca kiểm thử TypeScript và kiểm tra C# cùng fixture, kiểm tra kích thước EXE. Đây chưa phải chứng nhận độ tương thích Windows hoặc kiểm thử bảo mật độc lập.
+## Kích thước
+Mục tiêu EXE <=100 KiB, RAM <30 MB; CI kiểm tra EXE, chưa đo RAM hoặc tương thích Office. Cần thêm TSF cho tích hợp composition toàn diện. Bảng luật TypeScript sinh C# và ICO lúc build; runtime C# dùng fixture chung. Không đóng gói framework.

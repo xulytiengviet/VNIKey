@@ -1,6 +1,14 @@
 using System;
+using System.Text;
+using System.Text.RegularExpressions;
 namespace VNIKey {
 internal static class Engine {
+    static readonly Regex Grammar=new Regex(Rules.Grammar,RegexOptions.CultureInvariant);
+    static bool Eligible(string word) {
+        var s=word.Normalize(NormalizationForm.FormD);var b=new StringBuilder(s.Length);
+        foreach(char c in s)if(c<'\u0300'||c>'\u036f')b.Append(char.ToLowerInvariant(c));
+        return Grammar.IsMatch(b.ToString());
+    }
     static string Row(char c) { foreach(var s in Rules.Rows) if(s.IndexOf(c)>=0) return s; return null; }
     static char Base(char c) => char.ToLowerInvariant(Row(c)?[0] ?? c);
     static int Tone(char c) => Row(c)?.IndexOf(c) ?? 0;
@@ -20,7 +28,7 @@ internal static class Engine {
         char x=pairs[i+1]; return Mark(char.IsUpper(c)?char.ToUpperInvariant(x):x,Tone(c));
     }
     internal static string Apply(string word,char key) {
-        if(string.IsNullOrEmpty(word)||word.Length>32||key<'0'||key>'9')return null;
+        if(string.IsNullOrEmpty(word)||word.Length>32||key<'0'||key>'9'||!Eligible(word))return null;
         var a=word.Normalize().ToCharArray(); int old=0;
         foreach(char c in a) if(Tone(c)>0){old=Tone(c);break;}
         if(key=='9'){if(a[0]=='d'||a[0]=='D')a[0]=a[0]=='d'?'đ':'Đ';}

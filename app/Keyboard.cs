@@ -3,12 +3,14 @@ using System.Runtime.InteropServices;
 using System.Text;
 namespace VNIKey {
 internal sealed class Keyboard : IDisposable {
-    // Only ordinary, non-password Win32 Edit/RichEdit controls on US layout.
+    // Native Edit/RichEdit or positively identified editable UI Automation focus.
     // No telemetry, disk storage, clipboard or network. Current word only.
     const uint Marker=0x564E4931;
     readonly HookProc keyboardProc,mouseProc;
     IntPtr keyboard,mouse,focus;
-    string word="";
+    string word="", previous="";
+    char previousDigit; int focusEpoch;
+    FocusGuard guard;
     bool overflow;
     internal Keyboard(){keyboardProc=OnKey;mouseProc=OnMouse;}
     internal bool Enabled=>keyboard!=IntPtr.Zero;
@@ -18,14 +20,15 @@ internal sealed class Keyboard : IDisposable {
         keyboard=SetWindowsHookEx(13,keyboardProc,mod,0);
         if(keyboard==IntPtr.Zero)return false;
         mouse=SetWindowsHookEx(14,mouseProc,mod,0);
-        if(mouse==IntPtr.Zero){Stop();return false;}return true;
+        if(mouse==IntPtr.Zero){Stop();return false;}guard=new FocusGuard();guard.Start();return true;
     }
     internal void Stop(){
         if(keyboard!=IntPtr.Zero)UnhookWindowsHookEx(keyboard);
         if(mouse!=IntPtr.Zero)UnhookWindowsHookEx(mouse);
-        keyboard=mouse=focus=IntPtr.Zero;Reset();
+        keyboard=mouse=focus=IntPtr.Zero;guard?.Dispose();guard=null;Reset();
     }
-    void Reset(){word="";overflow=false;}
+    void Reset(){word="";overflow=false;ClearUndo();}
+    void ClearUndo(){previous="";previousDigit='\0';}
     public void Dispose()=>Stop();
     static bool Down(int vk)=>(GetAsyncKeyState(vk)&0x8000)!=0;
     IntPtr CurrentEdit(){
@@ -35,14 +38,16 @@ internal sealed class Keyboard : IDisposable {
         if(!GetGUIThreadInfo(thread,ref g)||g.focus==IntPtr.Zero)return IntPtr.Zero;
         var cls=new StringBuilder(64);GetClassName(g.focus,cls,cls.Capacity);
         string s=cls.ToString();
-        if(!s.Equals("Edit",StringComparison.OrdinalIgnoreCase)&&!s.StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase))return IntPtr.Zero;
+        if(!s.Equals("Edit",StringComparison.OrdinalIgnoreCase)&&!s.StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase)) {
+            return guard!=null&&guard.Allows(g.focus,GetForegroundWindow())?g.focus:IntPtr.Zero;
+        }
         int style=GetWindowLong(g.focus,-16);if((style&0x20)!=0||(style&0x800)!=0)return IntPtr.Zero;
         // A password character may be set dynamically even when the style is absent.
         if(SendMessageTimeout(g.focus,0x00D2,IntPtr.Zero,IntPtr.Zero,2,20,out IntPtr password)==IntPtr.Zero||password!=IntPtr.Zero)return IntPtr.Zero;
         return g.focus;
     }
     IntPtr OnMouse(int n,IntPtr w,IntPtr l){
-        long msg=w.ToInt64();if(n>=0&&(msg==0x201||msg==0x204||msg==0x207||msg==0x20B||msg==0x20A))Reset();
+        long msg=w.ToInt64();if(n>=0&&(msg==0x201||msg==0x204||msg==0x207||msg==0x20B||msg==0x20A)){Reset();guard?.Invalidate();}
         return CallNextHookEx(mouse,n,w,l);
     }
     IntPtr OnKey(int n,IntPtr w,IntPtr l){
@@ -52,18 +57,20 @@ internal sealed class Keyboard : IDisposable {
             if((k.flags&0x10)!=0){if(k.extra.ToUInt64()!=Marker)Reset();return CallNextHookEx(keyboard,n,w,l);}
             int vk=(int)k.vk;
             if(vk==0x10||vk==0xA0||vk==0xA1)return CallNextHookEx(keyboard,n,w,l);
-            if(Down(0x11)||Down(0x12)||Down(0x5B)||Down(0x5C)){Reset();return CallNextHookEx(keyboard,n,w,l);}
-            IntPtr now=CurrentEdit();if(now!=focus){Reset();focus=now;}
+            if(Down(0x11)||Down(0x12)||Down(0x5B)||Down(0x5C)){Reset();guard?.Invalidate();return CallNextHookEx(keyboard,n,w,l);}
+            IntPtr now=CurrentEdit();int epoch=guard?.Epoch??0;if(now!=focus||epoch!=focusEpoch){Reset();focus=now;focusEpoch=epoch;}
             if(now==IntPtr.Zero){Reset();return CallNextHookEx(keyboard,n,w,l);}
             bool shift=Down(0x10);
             if(vk>=0x41&&vk<=0x5A){
+                ClearUndo();
                 if(word.Length>=32){Reset();overflow=true;}
                 if(!overflow){bool upper=shift^((GetKeyState(0x14)&1)!=0);word+=(char)(vk+(upper?0:32));}
             } else if(vk==8&&!shift){
-                if(word.Length>0)word=word.Substring(0,word.Length-1);else Reset();
+                ClearUndo();if(word.Length>0)word=word.Substring(0,word.Length-1);else Reset();
             } else if(!shift&&!overflow&&((vk>=0x30&&vk<=0x39)||(vk>=0x60&&vk<=0x69))){
                 char digit=(char)('0'+(vk>=0x60?vk-0x60:vk-0x30));
-                string next=Engine.Apply(word,digit);
+                bool undo=previousDigit==digit&&previous.Length>0;
+                string next=undo?previous+digit:Engine.Apply(word,digit);
                 if(next!=null){
                     int common=0;while(common<word.Length&&common<next.Length&&word[common]==next[common])common++;
                     int count=2*(word.Length-common+next.Length-common),i=0;
@@ -71,10 +78,10 @@ internal sealed class Keyboard : IDisposable {
                     for(int j=common;j<word.Length;j++){events[i++]=Key(8,0,0);events[i++]=Key(8,0,2);}
                     for(int j=common;j<next.Length;j++){events[i++]=Key(0,next[j],4);events[i++]=Key(0,next[j],6);}
                     uint sent=SendInput((uint)events.Length,events,Marshal.SizeOf(typeof(Input)));
-                    if(sent==events.Length){word=next;return new IntPtr(1);}
+                    if(sent==events.Length){if(undo)Reset();else{previous=word;previousDigit=digit;word=next;}return new IntPtr(1);}
                     Reset();if(sent>0)return new IntPtr(1);
                 } else Reset();
-            } else Reset();
+            } else {Reset();if(vk==9||vk==13||vk==27||(vk>=33&&vk<=40)||vk==46)guard?.Invalidate();}
         }catch{Reset();}
         return CallNextHookEx(keyboard,n,w,l);
     }
