@@ -12,7 +12,7 @@ static std::atomic<long> objects{0},locks{0};
 static const CLSID ServiceId={0x0e19a584,0x4d07,0x4c47,{0x91,0xb1,0xb6,0x7a,0xa6,0x31,0x2f,0x20}};
 static const GUID ProfileId={0x6d21418d,0xcde1,0x4bf6,{0xa2,0x9a,0x53,0xf8,0x91,0xc4,0xc3,0x5e}};
 static constexpr LANGID Language=0x042a;
-static constexpr wchar_t Name[]=L"VNIKey - VNI";
+static constexpr wchar_t Name[]=L"VNIKey - Yêu tiếng Việt";
 static bool down(int vk){return (GetKeyState(vk)&0x8000)!=0;}
 class Session final:public ITfEditSession {
     ULONG refs=1;std::function<HRESULT(TfEditCookie)> fn;

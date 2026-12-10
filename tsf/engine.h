@@ -44,7 +44,7 @@ struct State {
         if(c==8){if(!word.empty())word.pop_back();previous.clear();digit=0;return word.empty();}
         if(c>=L'0'&&c<=L'9'){
             if(digit==c&&!previous.empty()){word=previous+c;return true;}
-            auto next=apply(word,c);if(next.empty()){word+=c;return true;}
+            auto next=vni::apply(word,c);if(next.empty()){word+=c;return true;}
             previous=word;digit=c;word=next;return false;
         }
         previous.clear();digit=0;word+=c;return word.size()>=32;

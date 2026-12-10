@@ -57,17 +57,39 @@ if(process.argv.includes("--generate")) {
   mkdirSync("app/Generated",{recursive:true});
   const q=(s:string|null)=>s===null?"null":JSON.stringify(s);
   writeFileSync("app/Generated/Rules.g.cs","// Generated from core/rules.ts; do not edit.\nnamespace VNIKey { internal static class Rules { internal const string Grammar = "+q(grammar)+"; internal static readonly string[] Rows = {"+rows.map(q).join(",")+"}; internal static readonly string[] Shapes = {"+[shapes["6"],shapes["7"],shapes["8"]].map(q).join(",")+"}; internal static readonly string[,] Cases = {"+cases.map(c=>"{"+c.map(q).join(",")+"}").join(",")+"}; } }\n");
-  // ICO, 32x32 BGRA, red field with a yellow V. No external image dependency.
-  const n=32, xor=n*n*4, mask=n*4, ico=Buffer.alloc(22+40+xor+mask);
-  ico.writeUInt16LE(1,2); ico.writeUInt16LE(1,4); ico[6]=n; ico[7]=n;
-  ico.writeUInt16LE(1,10); ico.writeUInt16LE(32,12); ico.writeUInt32LE(40+xor+mask,14); ico.writeUInt32LE(22,18);
-  ico.writeUInt32LE(40,22); ico.writeInt32LE(n,26); ico.writeInt32LE(n*2,30);
-  ico.writeUInt16LE(1,34); ico.writeUInt16LE(32,36); ico.writeUInt32LE(xor,42);
-  for(let y=0;y<n;y++) for(let x=0;x<n;x++) {
-    const p=62+((n-1-y)*n+x)*4;
-    const v=y>=6&&y<=25&&Math.abs(Math.abs(x-15.5)-(9-(y-6)*0.43))<2.7;
-    ico[p]=v?0:16; ico[p+1]=v?222:16; ico[p+2]=v?255:210; ico[p+3]=255;
-  }
+  // Shared brand icon: pure bright yellow (#FFFF00) V on blood red (#8B0000).
+  // Multiple native sizes for Windows taskbar, notification area, and high DPI.
+  const sizes=[16,24,32,48];
+  const entries=sizes.map(n=>{
+    const xor=n*n*4, stride=Math.ceil(n/32)*4, mask=n*stride;
+    const dib=Buffer.alloc(40+xor+mask);
+    dib.writeUInt32LE(40,0); dib.writeInt32LE(n,4); dib.writeInt32LE(n*2,8);
+    dib.writeUInt16LE(1,12); dib.writeUInt16LE(32,14); dib.writeUInt32LE(xor,20);
+    const seg=(x:number,y:number,ax:number,ay:number,bx:number,by:number)=>{
+      const dx=bx-ax,dy=by-ay;
+      const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));
+      return (x-ax-t*dx)**2+(y-ay-t*dy)**2;
+    };
+    for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+      const px=(x+0.5)/n,py=(y+0.5)/n;
+      const v=Math.min(seg(px,py,.24,.22,.5,.78),seg(px,py,.5,.78,.76,.22))<=.085**2;
+      const p=40+((n-1-y)*n+x)*4;
+      dib[p]=0;dib[p+1]=v?255:0;dib[p+2]=v?255:139;dib[p+3]=255;
+    }
+    // Verify both exact brand colors in every icon frame.
+    assert.equal(dib.readUInt32LE(40),0xff8b0000);
+    assert.ok(Array.from({length:n*n},(_,i)=>dib.readUInt32LE(40+i*4)).includes(0xffffff00));
+    return {n,dib};
+  });
+  const header=Buffer.alloc(6+16*entries.length);
+  header.writeUInt16LE(1,2);header.writeUInt16LE(entries.length,4);
+  let offset=header.length;
+  entries.forEach(({n,dib},i)=>{
+    const p=6+i*16;header[p]=n;header[p+1]=n;
+    header.writeUInt16LE(1,p+4);header.writeUInt16LE(32,p+6);
+    header.writeUInt32LE(dib.length,p+8);header.writeUInt32LE(offset,p+12);offset+=dib.length;
+  });
+  const ico=Buffer.concat([header,...entries.map(e=>e.dib)]);
   writeFileSync("app/Generated/VNIKey.ico",ico);
 }
 console.log("TypeScript: "+cases.length+" VNI cases passed");

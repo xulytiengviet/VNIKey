@@ -1,4 +1,4 @@
-# VNIKey 1.2.0 — TSF Preview
+# VNIKey 1.2.0 - TSF Preview
 
 Experimental native COM TIP; independent implementation of Windows SDK interfaces, architecture inspired by [MicrosoftSampleIME](https://github.com/fanlusky/MicrosoftSampleIME). No third-party implementation copied; MIT, Long Ngo.
 
@@ -10,7 +10,7 @@ Windows with Visual Studio C++ Desktop workload, corresponding SDK/toolchain, CM
 ## Installation (experimental)
 Only after CI passes; use a test VM. Extract matching package and run elevated PowerShell: ./install.ps1 -Arch x64 (or x86/ARM64). Select Vietnamese language and VNIKey via Windows language settings / Win+Space. Do not run the portable keyboard hook simultaneously; exit VNIKey.exe first. No auto activation. Uninstall: switch to another keyboard, close host apps, then ./install.ps1 -Arch x64 -Uninstall. Sign out if required. DLL stays on disk for manual removal after no longer loaded.
 
-On 64-bit Windows, in-process COM requires matching process architecture. Mixed-bitness profiles/registration and shared profile unregistration are not yet validated; use a single matching architecture in test VM. ARM64 emulated host combinations not validated. No claim of fully functional UWP/Store, touch keyboard, password field, TSF language-bar icon, secure desktop, or Office compatibility. The portable WinForms build remains the supported fallback. TSF uses Windows language selector rather than the WinForms tray mode; UI and TSF activation are independent. DLL size and host memory overhead are to be measured.
+On 64-bit Windows, in-process COM requires matching process architecture. Mixed-bitness profiles/registration and shared profile unregistration are not yet validated; use a single matching architecture in test VM. ARM64 emulated host combinations not validated. No claim of fully functional UWP/Store, touch keyboard, password field, TSF language-bar icon, secure desktop, or Office compatibility. The portable WinForms build remains the supported fallback. TSF uses Windows language selector with profile name VNIKey - Yêu tiếng Việt rather than the WinForms tray mode; UI and TSF activation are independent. The icon is generated from the same bright yellow (#FFFF00) and blood red (#8B0000) palette. Windows controls language-selector tooltip presentation. DLL size and host memory overhead are to be measured.
 
 ## Manual acceptance
 Check Word typing/backspace/selection/undo, Excel edit mode and formula bar, Chrome/Edge/Firefox text input/contenteditable, Notepad, focus switching/mouse, English IDs, keyboard shortcuts, password bypass, registration and uninstall. Test native and mixed process bitness. Never publish as stable before passing.

@@ -1,7 +1,9 @@
-# VNIKey 1.1.0 — Universal English–Vietnamese
-Long Ngo phát triển. Một bảng mã Unicode NFC, một kiểu gõ VNI, giao diện C# WinForms tiếng Việt, biểu tượng V vàng nền đỏ.
+# VNIKey 1.1.1 - Universal English-Vietnamese
+Long Ngo phát triển. Một bảng mã Unicode NFC, một kiểu gõ VNI, giao diện C# WinForms tiếng Việt, biểu tượng V vàng sáng (#FFFF00) trên nền đỏ máu (#8B0000). Rê chuột lên biểu tượng khay hệ thống để thấy lời nhắn **Yêu tiếng Việt**, ở cả chế độ V và E.
 
-## Tải VNIKey 1.1.0
+## Tải VNIKey
+
+Bản 1.1.1 cập nhật nhận diện; xem [Windows Actions](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml) để tải gói build mới khi thành công. Các liên kết dưới đây là bản 1.1.0 đã kiểm chứng.
 
 [![Windows build](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml/badge.svg)](https://github.com/xulytiengviet/VNIKey/actions/runs/48443723683) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -15,20 +17,20 @@ Long Ngo phát triển. Một bảng mã Unicode NFC, một kiểu gõ VNI, giao
 
 Ba bản build đã thành công; mỗi bản vượt qua 43 ca kiểm thử TypeScript và kiểm thử đối chiếu C#. [Kết quả CI](https://github.com/xulytiengviet/VNIKey/actions/runs/48443723683). Các artifact này có hạn lưu trữ đến 10/03/2027; khi hết hạn, xem [GitHub Actions](https://github.com/xulytiengviet/VNIKey/actions) để tìm bản build còn hiệu lực. Đây là gói CI, chưa phải tài sản GitHub Releases. Chưa kiểm thử đầy đủ Office/trình duyệt hoặc đo RAM thực tế.
 
-## Tri ân — 40 năm VNI (1986–2026)
+## Tri ân - 40 năm VNI (1986-2026)
 
-Nhân dịp kỷ niệm 40 năm (1986–2026), VNIKey xin gửi lời tri ân chân thành và kính trọng đến chú **John Ho (Hồ Thành Việt)**, người sáng tạo ra **kiểu gõ và bộ chữ VNI**.
+Nhân dịp kỷ niệm 40 năm (1986-2026), VNIKey xin gửi lời tri ân chân thành và kính trọng đến chú **John Ho (Hồ Thành Việt)**, người sáng tạo ra **kiểu gõ và bộ chữ VNI**.
 
 Cảm ơn chú vì những đóng góp tiên phong cho việc đưa tiếng Việt vào máy tính, giúp nhiều thế hệ người Việt gìn giữ và sử dụng tiếng mẹ đẻ trong môi trường số. VNIKey được phát triển với tinh thần tiếp nối di sản ấy bằng một bộ gõ Unicode nhỏ gọn, miễn phí và mã nguồn mở.
 
 **Phát triển:** Long Ngo · **Giấy phép:** [MIT](LICENSE).
 
-## VNIKey 1.2.0 — TSF Preview
+## VNIKey 1.2.0 - TSF Preview
 
 Mô-đun Windows TSF native đang thử nghiệm, độc lập với bộ gõ portable 1.1.0 bên trên. Giữ nguyên VNI Unicode, TypeScript và WinForms. Xem [TSF Preview](tsf/README.md), [workflow TSF](https://github.com/xulytiengviet/VNIKey/actions/workflows/tsf.yml). Chỉ dùng trong máy thử nghiệm sau khi CI thành công; không bật hook cùng TSF. Chưa xác nhận tương thích Office/browser thực tế.
 
-## Anh–Việt
-Bật VNIKey bằng Chế độ hoặc Ctrl+Alt+V. Chữ cái không bị đổi nếu không có phím số VNI. Bộ lọc âm tiết bảo toàn những từ như test123, hello1, Windows11. Khi một số được diễn giải thành dấu, nhấn lại số đó ngay để hoàn tác và nhập số thật (a11 → a1). Đây là heuristic, không phải bộ phân loại ngôn ngữ hoàn hảo. Tắt bằng Ctrl+Alt+V để nhập mã/số nguyên văn. 1–5: thanh; 6–8: dấu chữ; 9: đ; 0: bỏ thanh. tie6ng1 Vie6t5 → tiếng Việt.
+## Anh-Việt
+Bật VNIKey bằng Chế độ hoặc Ctrl+Alt+V. Chữ cái không bị đổi nếu không có phím số VNI. Bộ lọc âm tiết bảo toàn những từ như test123, hello1, Windows11. Khi một số được diễn giải thành dấu, nhấn lại số đó ngay để hoàn tác và nhập số thật (a11 → a1). Đây là heuristic, không phải bộ phân loại ngôn ngữ hoàn hảo. Tắt bằng Ctrl+Alt+V để nhập mã/số nguyên văn. 1-5: thanh; 6-8: dấu chữ; 9: đ; 0: bỏ thanh. tie6ng1 Vie6t5 → tiếng Việt.
 
 ## Windows
 x86/x64: .NET Framework 4.8. ARM64 native: Windows 11, .NET Framework 4.8.1. US keyboard. Không cần Node.js khi chạy. Build với Node 22 và .NET SDK 8, developer pack thích hợp: ./build.ps1 -Arch x64 (hoặc x86, ARM64 trên máy tương ứng). Tệp dist/VNIKey-{arch}.exe và SHA256. CI đã build thành công trên cả 3 kiến trúc theo lần chạy nêu trên.
@@ -37,4 +39,4 @@ x86/x64: .NET Framework 4.8. ARM64 native: Windows 11, .NET Framework 4.8.1. US 
 Native Edit/RichEdit; UI Automation metadata cho các ô Edit có thể sửa và bề mặt tài liệu Word _WwG khi nhà cung cấp UIA báo focus rõ ràng. Mục tiêu Word, Excel (đang sửa ô hoặc thanh công thức), Chrome/Edge/Firefox (ô nhập được UIA nhận dạng), Notepad. Không khẳng định hỗ trợ mọi app, contenteditable, ô Excel chưa vào chế độ chỉnh sửa, terminal, cửa sổ nâng quyền. Tránh ô mật khẩu; UIA không rõ thì bỏ qua. UIA cache ngắn hạn có thể trễ khi chuyển focus, không đảm bảo phát hiện mọi trường nhạy cảm; tắt VNIKey trước khi nhập thông tin nhạy cảm. Không đọc văn bản có sẵn, không ghi log, không clipboard, không mạng. SendInput có thể bị chặn hoặc khác hành vi giữa ứng dụng; không phải TSF IME. Cần kiểm tra thực tế trên Word/Excel/browser trước khi phát hành.
 
 ## Kích thước
-EXE đã đạt 28.5–29 KiB qua CI; mục tiêu RAM <30 MB chưa được đo. Chưa kiểm thử tương thích Office thực tế. Cần thêm TSF cho tích hợp composition toàn diện. Bảng luật TypeScript sinh C# và ICO lúc build; runtime C# dùng fixture chung. Không đóng gói framework.
+EXE đã đạt 28.5-29 KiB qua CI; mục tiêu RAM <30 MB chưa được đo. Chưa kiểm thử tương thích Office thực tế. TSF đang được thử nghiệm riêng cho tích hợp composition native. Bảng luật TypeScript sinh C# và ICO lúc build; runtime C# dùng fixture chung. Không đóng gói framework.
