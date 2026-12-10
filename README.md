@@ -23,6 +23,10 @@ Cảm ơn chú vì những đóng góp tiên phong cho việc đưa tiếng Vi�
 
 **Phát triển:** Long Ngo · **Giấy phép:** [MIT](LICENSE).
 
+## VNIKey 1.2.0 — TSF Preview
+
+Mô-đun Windows TSF native đang thử nghiệm, độc lập với bộ gõ portable 1.1.0 bên trên. Giữ nguyên VNI Unicode, TypeScript và WinForms. Xem [TSF Preview](tsf/README.md), [workflow TSF](https://github.com/xulytiengviet/VNIKey/actions/workflows/tsf.yml). Chỉ dùng trong máy thử nghiệm sau khi CI thành công; không bật hook cùng TSF. Chưa xác nhận tương thích Office/browser thực tế.
+
 ## Anh–Việt
 Bật VNIKey bằng Chế độ hoặc Ctrl+Alt+V. Chữ cái không bị đổi nếu không có phím số VNI. Bộ lọc âm tiết bảo toàn những từ như test123, hello1, Windows11. Khi một số được diễn giải thành dấu, nhấn lại số đó ngay để hoàn tác và nhập số thật (a11 → a1). Đây là heuristic, không phải bộ phân loại ngôn ngữ hoàn hảo. Tắt bằng Ctrl+Alt+V để nhập mã/số nguyên văn. 1–5: thanh; 6–8: dấu chữ; 9: đ; 0: bỏ thanh. tie6ng1 Vie6t5 → tiếng Việt.
 

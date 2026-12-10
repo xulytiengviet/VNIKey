@@ -2,13 +2,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { strict as assert } from "node:assert";
 const lower = ["aáàảãạ","ăắằẳẵặ","âấầẩẫậ","eéèẻẽẹ","êếềểễệ","iíìỉĩị","oóòỏõọ","ôốồổỗộ","ơớờởỡợ","uúùủũụ","ưứừửữự","yýỳỷỹỵ"];
-const rows = [...lower,...lower.map(s=>s.toUpperCase())];
-const shapes = {"6":"aâeêoô","7":"oơuư","8":"aă"};
+export const rows = [...lower,...lower.map(s=>s.toUpperCase())];
+export const shapes = {"6":"aâeêoô","7":"oơuư","8":"aă"};
 function row(c: string) { return rows.find(s=>s.includes(c)); }
 function base(c: string) { return row(c)?.[0].toLowerCase() ?? c.toLowerCase(); }
 function tone(c: string) { return row(c)?.indexOf(c) ?? 0; }
 function mark(c: string,t: number) { return row(c)?.[t] ?? c; }
-const grammar = "^(?:(?:ngh|ng|gh|gi|ch|kh|nh|ph|th|tr|qu|[bcdghklmnpqrstvxđ])?[aeiouy]{1,3}(?:ch|ng|nh|[cmnpt])?|[dđ])$";
+export const grammar = "^(?:(?:ngh|ng|gh|gi|ch|kh|nh|ph|th|tr|qu|[bcdghklmnpqrstvxđ])?[aeiouy]{1,3}(?:ch|ng|nh|[cmnpt])?|[dđ])$";
 function eligible(word: string) { return new RegExp(grammar).test(word.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase()); }
 function target(a: string[]) {
   const v = a.map((c,i)=>row(c)?i:-1).filter(i=>i>=0);
@@ -42,7 +42,7 @@ export function apply(word: string,key: string): string | null {
   }
   const out=a.join("").normalize("NFC"); return out===word?null:out;
 }
-const cases: [string,string,string|null][] = [
+export const cases: [string,string,string|null][] = [
  ["a","1","á"],["a","2","à"],["a","3","ả"],["a","4","ã"],["a","5","ạ"],
  ["tieng","6","tiêng"],["tiêng","1","tiếng"],["Viet","6","Viêt"],["Viêt","5","Việt"],
  ["duong","9","đuong"],["đuong","7","đương"],["đương","2","đường"],

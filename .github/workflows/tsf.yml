@@ -1,0 +1,40 @@
+name: TSF experimental build
+on:
+  push:
+    paths:
+      - 'tsf/**'
+      - 'core/**'
+      - '.github/workflows/tsf.yml'
+  pull_request:
+    paths:
+      - 'tsf/**'
+      - 'core/**'
+      - '.github/workflows/tsf.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: Win32
+            os: windows-latest
+          - arch: x64
+            os: windows-latest
+          - arch: ARM64
+            os: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and parity tests
+        shell: pwsh
+        run: ./tsf/build.ps1 -Arch ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VNIKey-TSF-${{ matrix.arch }}
+          path: tsf/dist/${{ matrix.arch }}/
