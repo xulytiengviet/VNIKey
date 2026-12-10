@@ -1,3 +1,5 @@
+> **VNIKey 3.0 AI Preview** - [Trợ lý ngoại tuyến: tính năng, cài mô hình và giới hạn](assistant/README.md). Lõi VNI bên dưới được giữ nguyên.
+
 # VNIKey 2.0.0 - Universal Native Input Engine (Preview)
 
 **2.0 Preview:** Lõi VNI đặt lại thanh khi gõ tiếp, mở rộng ư thành ươ khi gõ o, sửa chính tả danh sách nhỏ khi kết thúc từ bằng dấu cách (soạn cục bộ còn sửa ở dấu phân cách). Giữ cách đặt dấu truyền thống (hòa, hoàn). Portable và TSF dùng cùng dữ liệu quy tắc và fixture. Tự sửa không phải AI, không suy đoán từ có nghĩa; tắt bộ gõ để nhập mã hoặc tên riêng nguyên văn. Không nới lỏng xác minh vùng nhập nhạy cảm. 
