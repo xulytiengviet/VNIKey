@@ -6,7 +6,7 @@ using System.Windows.Forms;
 namespace VNIKey {
 internal static class Program {
     [STAThread] static int Main(string[] args) {
-        if(args.Length==1&&args[0]=="--self-test"){int result=Engine.SelfTest();if(result!=0)return result;result=Keyboard.SelfTest();return result!=0?result:FocusGuard.SelfTest();}
+        if(args.Length==1&&args[0]=="--self-test"){int result=Engine.SelfTest();if(result!=0)return result;result=Keyboard.SelfTest();if(result!=0)return result;result=FocusGuard.SelfTest();return result!=0?result:AssistantCore.SelfTest();}
         using(var one=new Mutex(true,"Local\\VNIKey.SingleInstance",out bool first)){
             if(!first)return 0;
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
@@ -22,9 +22,11 @@ internal sealed class MainForm : Form {
     readonly Label state=new Label();
     readonly ToolStripMenuItem toggle=new ToolStripMenuItem();
     readonly ToolStripMenuItem compatibility=new ToolStripMenuItem("Tương thích thử nghiệm");
-    bool exiting,hotkey,zaloHotkey;
+    bool exiting,hotkey,zaloHotkey,voiceHotkey,translateHotkey,pauseHotkey;
+    AssistantPanel assistant;
+    AssistantPanel Assistant=>assistant??(assistant=new AssistantPanel());
     public MainForm(){
-        Text="VNIKey 2.0.0 - Preview";Icon=logo;Font=new Font("Segoe UI",9F);
+        Text="VNIKey 3.0.0 - AI Preview";Icon=logo;Font=new Font("Segoe UI",9F);
         AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(448,310);
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
         var control=new GroupBox{Text="Điều khiển",Location=new Point(10,8),Size=new Size(330,104)};
@@ -53,6 +55,8 @@ internal sealed class MainForm : Form {
         };
         menu.Items.Add(compatibility);
         menu.Items.Add("Gõ riêng Zalo PC (thử nghiệm)",null,(s,e)=>MessageBox.Show("Bật chế độ V, đặt con trỏ trong ô tin nhắn nháp Zalo PC, sau đó nhấn Ctrl + Alt + Z. Chỉ dùng ở ô nháp, không dùng mật khẩu hoặc dữ liệu nhạy cảm. Phiên tự ngắt khi đổi focus, click, phím tắt, Enter hoặc 60 giây không gõ. Có thể sửa nhầm nếu Zalo tự đổi con trỏ. Nhấn Ctrl + Alt + Z lần nữa để tắt; nếu lỗi, dùng Soạn VNI rồi sao chép.","VNIKey - Zalo PC"));
+        menu.Items.Add("Trợ lý AI ngoại tuyến",null,(s,e)=>Assistant.ShowPanel());
+        menu.Items.Add("Tạm dừng / tiếp tục AI",null,(s,e)=>Assistant.TogglePause());
         menu.Items.Add("Soạn VNI rồi sao chép",null,(s,e)=>ShowComposer());
         menu.Items.Add("Chẩn đoán nhập liệu",null,(s,e)=>MessageBox.Show("Kết quả lần gõ phím số gần nhất:\n"+engine.LastStatus+"\n\nTương thích: "+(engine.Compatibility?"Bật":"Tắt"),"VNIKey - Chẩn đoán"));
         menu.Items.Add("Bảng điều khiển",null,(s,e)=>ShowPanel());menu.Items.Add("Thoát",null,(s,e)=>Exit());
@@ -100,10 +104,10 @@ internal sealed class MainForm : Form {
         if(!exiting&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}
         base.OnFormClosing(e);
     }
-    protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);hotkey=RegisterHotKey(Handle,1,0x4003,0x56);zaloHotkey=RegisterHotKey(Handle,2,0x4003,0x5A);}
-    protected override void OnHandleDestroyed(EventArgs e){if(hotkey)UnregisterHotKey(Handle,1);if(zaloHotkey)UnregisterHotKey(Handle,2);hotkey=zaloHotkey=false;base.OnHandleDestroyed(e);}
-    protected override void WndProc(ref Message m){if(m.Msg==0x312&&m.WParam.ToInt32()==1){Toggle();return;}if(m.Msg==0x312&&m.WParam.ToInt32()==2){if(engine.DraftActive){engine.EndDraft();tray.ShowBalloonTip(1000,"VNIKey","Đã tắt phiên Zalo PC",ToolTipIcon.Info);}else if(engine.ArmZaloDraft())tray.ShowBalloonTip(1000,"VNIKey","Đã bật phiên nháp Zalo PC",ToolTipIcon.Info);else tray.ShowBalloonTip(1500,"VNIKey","Không bật được. Bật V và đặt con trỏ trong Zalo PC.",ToolTipIcon.Warning);return;}base.WndProc(ref m);}
-    protected override void Dispose(bool disposing){if(disposing){engine.Dispose();tray.Visible=false;tray.ContextMenuStrip?.Dispose();tray.Dispose();logo?.Dispose();}base.Dispose(disposing);}
+    protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);hotkey=RegisterHotKey(Handle,1,0x4003,0x56);zaloHotkey=RegisterHotKey(Handle,2,0x4003,0x5A);voiceHotkey=RegisterHotKey(Handle,3,0x4000,0x78);translateHotkey=RegisterHotKey(Handle,4,0x4003,0x54);pauseHotkey=RegisterHotKey(Handle,5,0x4007,0x41);}
+    protected override void OnHandleDestroyed(EventArgs e){if(hotkey)UnregisterHotKey(Handle,1);if(zaloHotkey)UnregisterHotKey(Handle,2);if(voiceHotkey)UnregisterHotKey(Handle,3);if(translateHotkey)UnregisterHotKey(Handle,4);if(pauseHotkey)UnregisterHotKey(Handle,5);hotkey=zaloHotkey=voiceHotkey=translateHotkey=pauseHotkey=false;base.OnHandleDestroyed(e);}
+    protected override void WndProc(ref Message m){if(m.Msg==0x312){int id=m.WParam.ToInt32();if(id==3){Assistant.VoiceToggle();return;}if(id==4){Assistant.TranslateSelection();return;}if(id==5){Assistant.TogglePause();tray.ShowBalloonTip(1000,"VNIKey",Assistant.Paused?"AI đã nghỉ":"AI sẵn sàng",ToolTipIcon.Info);return;}}if(m.Msg==0x312&&m.WParam.ToInt32()==1){Toggle();return;}if(m.Msg==0x312&&m.WParam.ToInt32()==2){if(engine.DraftActive){engine.EndDraft();tray.ShowBalloonTip(1000,"VNIKey","Đã tắt phiên Zalo PC",ToolTipIcon.Info);}else if(engine.ArmZaloDraft())tray.ShowBalloonTip(1000,"VNIKey","Đã bật phiên nháp Zalo PC",ToolTipIcon.Info);else tray.ShowBalloonTip(1500,"VNIKey","Không bật được. Bật V và đặt con trỏ trong Zalo PC.",ToolTipIcon.Warning);return;}base.WndProc(ref m);}
+    protected override void Dispose(bool disposing){if(disposing){assistant?.Dispose();engine.Dispose();tray.Visible=false;tray.ContextMenuStrip?.Dispose();tray.Dispose();logo?.Dispose();}base.Dispose(disposing);}
     [DllImport("user32.dll")]static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint key);
     [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr h,int id);
 }

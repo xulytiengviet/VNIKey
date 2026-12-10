@@ -11,7 +11,8 @@ $p = Start-Process -FilePath $exe -ArgumentList "--self-test" -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "C# parity test failed: $($p.ExitCode)" }
 $size = (Get-Item $exe).Length
 if ($size -gt 102400) { throw "EXE exceeds 100 KiB budget" }
-New-Item -ItemType Directory -Force dist | Out-Null
+New-Item -ItemType Directory -Force dist, dist/assistant | Out-Null
+Copy-Item assistant/local_worker.py dist/assistant/local_worker.py -Force
 $name = "VNIKey-$($Arch.ToLowerInvariant()).exe"
 Copy-Item $exe "dist/$name" -Force
 (Get-FileHash "dist/$name" -Algorithm SHA256).Hash | Set-Content "dist/$name.sha256"
