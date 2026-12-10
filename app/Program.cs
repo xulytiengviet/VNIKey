@@ -1,0 +1,84 @@
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+namespace VNIKey {
+internal static class Program {
+    [STAThread] static int Main(string[] args) {
+        if(args.Length==1&&args[0]=="--self-test")return Engine.SelfTest();
+        using(var one=new Mutex(true,"Local\\VNIKey.SingleInstance",out bool first)){
+            if(!first)return 0;
+            Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+            using(var form=new MainForm())Application.Run(form);
+        }return 0;
+    }
+}
+internal sealed class MainForm : Form {
+    readonly Keyboard engine=new Keyboard();
+    readonly NotifyIcon tray=new NotifyIcon();
+    readonly Icon logo=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+    readonly Button mode=new Button();
+    readonly Label state=new Label();
+    readonly ToolStripMenuItem toggle=new ToolStripMenuItem();
+    bool exiting,hotkey;
+    public MainForm(){
+        Text="VNIKey 1.0.0";Icon=logo;Font=new Font("Segoe UI",9F);
+        AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(448,310);
+        FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
+        var control=new GroupBox{Text="Điều khiển",Location=new Point(10,8),Size=new Size(330,104)};
+        control.Controls.Add(new Label{Text="Bảng mã",Location=new Point(10,25),AutoSize=true});
+        control.Controls.Add(FixedValue("Unicode",88,21));
+        control.Controls.Add(new Label{Text="Kiểu gõ",Location=new Point(10,55),AutoSize=true});
+        control.Controls.Add(FixedValue("VNI",88,51));
+        Controls.Add(control);
+        AddButton("✓ Đóng",350,15,88,28,()=>Hide());
+        AddButton("× Thoát",350,49,88,28,Exit);
+        mode.SetBounds(350,83,88,28);mode.FlatStyle=FlatStyle.Flat;mode.Click+=(s,e)=>Toggle();Controls.Add(mode);
+        var tabs=new TabControl{Location=new Point(10,122),Size=new Size(428,142)};
+        var basic=new TabPage("Cơ bản");var shortcut=new TabPage("Phím tắt");var system=new TabPage("Hệ thống");
+        state.SetBounds(12,12,390,24);basic.Controls.Add(state);
+        basic.Controls.Add(new Label{Text="Chỉ dùng Unicode dựng sẵn và kiểu gõ VNI.\n1–5: thanh điệu   6–8: dấu chữ   9: đ   0: bỏ thanh\nHỗ trợ ô nhập Win32 Edit/RichEdit, không có mật khẩu.",Location=new Point(12,40),Size=new Size(390,72)});
+        shortcut.Controls.Add(new Label{Text="Ctrl + Alt + V: bật/tắt tiếng Việt.\nNhấp đúp biểu tượng V: mở bảng điều khiển.",Location=new Point(12,12),Size=new Size(390,72)});
+        system.Controls.Add(new Label{Text="Hoạt động ngoại tuyến. Không lưu phím gõ.\nKhông dùng Clipboard, Node.js hoặc WebView.\nYêu cầu .NET Framework 4.8 và bàn phím US.",Location=new Point(12,12),Size=new Size(390,90)});
+        tabs.TabPages.AddRange(new[]{basic,shortcut,system});Controls.Add(tabs);
+        AddButton("Mặc định",10,274,100,28,()=>{engine.Stop();RefreshMode();});
+        var about=new Label{Text="VNIKey • Long Ngo",Location=new Point(280,280),AutoSize=true,ForeColor=Color.FromArgb(30,80,100)};Controls.Add(about);
+        var menu=new ContextMenuStrip();toggle.Click+=(s,e)=>Toggle();menu.Items.Add(toggle);
+        menu.Items.Add("Bảng điều khiển",null,(s,e)=>ShowPanel());menu.Items.Add("Thoát",null,(s,e)=>Exit());
+        tray.Icon=logo;tray.ContextMenuStrip=menu;tray.Visible=true;tray.DoubleClick+=(s,e)=>ShowPanel();
+        Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized)Hide();};
+        RefreshMode();
+    }
+    static Control FixedValue(string text,int x,int y){
+        return new TextBox{Text=text,ReadOnly=true,TabStop=false,Location=new Point(x,y),Size=new Size(230,24)};
+    }
+    void AddButton(string text,int x,int y,int w,int h,Action act){
+        var b=new Button{Text=text};b.SetBounds(x,y,w,h);b.Click+=(s,e)=>act();Controls.Add(b);
+    }
+    void Toggle(){
+        if(engine.Enabled)engine.Stop();
+        else if(!engine.Start())MessageBox.Show("Không thể bật bộ gõ.","VNIKey",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        RefreshMode();
+    }
+    void RefreshMode(){
+        bool on=engine.Enabled;mode.Text=on?"Chế độ: V":"Chế độ: E";
+        mode.BackColor=on?Color.FromArgb(210,16,16):Color.DimGray;mode.ForeColor=on?Color.Gold:Color.White;
+        state.Text=on?"● Tiếng Việt đang bật":"○ Tiếng Việt đang tắt — bấm Chế độ để bật";
+        tray.Text=on?"VNIKey — Tiếng Việt":"VNIKey — Tắt tiếng Việt";
+        toggle.Text=on?"Tắt tiếng Việt":"Bật tiếng Việt";
+    }
+    void ShowPanel(){Show();WindowState=FormWindowState.Normal;Activate();}
+    void Exit(){exiting=true;Close();}
+    protected override void OnFormClosing(FormClosingEventArgs e){
+        if(!exiting&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}
+        base.OnFormClosing(e);
+    }
+    protected override void OnHandleCreated(EventArgs e){base.OnHandleCreated(e);hotkey=RegisterHotKey(Handle,1,0x4003,0x56);}
+    protected override void OnHandleDestroyed(EventArgs e){if(hotkey)UnregisterHotKey(Handle,1);hotkey=false;base.OnHandleDestroyed(e);}
+    protected override void WndProc(ref Message m){if(m.Msg==0x312&&m.WParam.ToInt32()==1){Toggle();return;}base.WndProc(ref m);}
+    protected override void Dispose(bool disposing){if(disposing){engine.Dispose();tray.Visible=false;tray.ContextMenuStrip?.Dispose();tray.Dispose();logo?.Dispose();}base.Dispose(disposing);}
+    [DllImport("user32.dll")]static extern bool RegisterHotKey(IntPtr h,int id,uint mods,uint key);
+    [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr h,int id);
+}
+}

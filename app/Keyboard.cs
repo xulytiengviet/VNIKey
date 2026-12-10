@@ -1,0 +1,105 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+namespace VNIKey {
+internal sealed class Keyboard : IDisposable {
+    // Only ordinary, non-password Win32 Edit/RichEdit controls on US layout.
+    // No telemetry, disk storage, clipboard or network. Current word only.
+    const uint Marker=0x564E4931;
+    readonly HookProc keyboardProc,mouseProc;
+    IntPtr keyboard,mouse,focus;
+    string word="";
+    bool overflow;
+    internal Keyboard(){keyboardProc=OnKey;mouseProc=OnMouse;}
+    internal bool Enabled=>keyboard!=IntPtr.Zero;
+    internal bool Start(){
+        if(Enabled)return true;Reset();
+        IntPtr mod=GetModuleHandle(null);
+        keyboard=SetWindowsHookEx(13,keyboardProc,mod,0);
+        if(keyboard==IntPtr.Zero)return false;
+        mouse=SetWindowsHookEx(14,mouseProc,mod,0);
+        if(mouse==IntPtr.Zero){Stop();return false;}return true;
+    }
+    internal void Stop(){
+        if(keyboard!=IntPtr.Zero)UnhookWindowsHookEx(keyboard);
+        if(mouse!=IntPtr.Zero)UnhookWindowsHookEx(mouse);
+        keyboard=mouse=focus=IntPtr.Zero;Reset();
+    }
+    void Reset(){word="";overflow=false;}
+    public void Dispose()=>Stop();
+    static bool Down(int vk)=>(GetAsyncKeyState(vk)&0x8000)!=0;
+    IntPtr CurrentEdit(){
+        uint thread=GetWindowThreadProcessId(GetForegroundWindow(),IntPtr.Zero);
+        if(thread==0||((long)GetKeyboardLayout(thread)&0xffff)!=0x0409)return IntPtr.Zero;
+        var g=new GuiInfo{size=Marshal.SizeOf(typeof(GuiInfo))};
+        if(!GetGUIThreadInfo(thread,ref g)||g.focus==IntPtr.Zero)return IntPtr.Zero;
+        var cls=new StringBuilder(64);GetClassName(g.focus,cls,cls.Capacity);
+        string s=cls.ToString();
+        if(!s.Equals("Edit",StringComparison.OrdinalIgnoreCase)&&!s.StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase))return IntPtr.Zero;
+        int style=GetWindowLong(g.focus,-16);if((style&0x20)!=0||(style&0x800)!=0)return IntPtr.Zero;
+        // A password character may be set dynamically even when the style is absent.
+        if(SendMessageTimeout(g.focus,0x00D2,IntPtr.Zero,IntPtr.Zero,2,20,out IntPtr password)==IntPtr.Zero||password!=IntPtr.Zero)return IntPtr.Zero;
+        return g.focus;
+    }
+    IntPtr OnMouse(int n,IntPtr w,IntPtr l){
+        long msg=w.ToInt64();if(n>=0&&(msg==0x201||msg==0x204||msg==0x207||msg==0x20B||msg==0x20A))Reset();
+        return CallNextHookEx(mouse,n,w,l);
+    }
+    IntPtr OnKey(int n,IntPtr w,IntPtr l){
+        if(n<0||(w.ToInt64()!=0x100&&w.ToInt64()!=0x104))return CallNextHookEx(keyboard,n,w,l);
+        try {
+            var k=(KeyData)Marshal.PtrToStructure(l,typeof(KeyData));
+            if((k.flags&0x10)!=0){if(k.extra.ToUInt64()!=Marker)Reset();return CallNextHookEx(keyboard,n,w,l);}
+            int vk=(int)k.vk;
+            if(vk==0x10||vk==0xA0||vk==0xA1)return CallNextHookEx(keyboard,n,w,l);
+            if(Down(0x11)||Down(0x12)||Down(0x5B)||Down(0x5C)){Reset();return CallNextHookEx(keyboard,n,w,l);}
+            IntPtr now=CurrentEdit();if(now!=focus){Reset();focus=now;}
+            if(now==IntPtr.Zero){Reset();return CallNextHookEx(keyboard,n,w,l);}
+            bool shift=Down(0x10);
+            if(vk>=0x41&&vk<=0x5A){
+                if(word.Length>=32){Reset();overflow=true;}
+                if(!overflow){bool upper=shift^((GetKeyState(0x14)&1)!=0);word+=(char)(vk+(upper?0:32));}
+            } else if(vk==8&&!shift){
+                if(word.Length>0)word=word.Substring(0,word.Length-1);else Reset();
+            } else if(!shift&&!overflow&&((vk>=0x30&&vk<=0x39)||(vk>=0x60&&vk<=0x69))){
+                char digit=(char)('0'+(vk>=0x60?vk-0x60:vk-0x30));
+                string next=Engine.Apply(word,digit);
+                if(next!=null){
+                    int common=0;while(common<word.Length&&common<next.Length&&word[common]==next[common])common++;
+                    int count=2*(word.Length-common+next.Length-common),i=0;
+                    var events=new Input[count];
+                    for(int j=common;j<word.Length;j++){events[i++]=Key(8,0,0);events[i++]=Key(8,0,2);}
+                    for(int j=common;j<next.Length;j++){events[i++]=Key(0,next[j],4);events[i++]=Key(0,next[j],6);}
+                    uint sent=SendInput((uint)events.Length,events,Marshal.SizeOf(typeof(Input)));
+                    if(sent==events.Length){word=next;return new IntPtr(1);}
+                    Reset();if(sent>0)return new IntPtr(1);
+                } else Reset();
+            } else Reset();
+        }catch{Reset();}
+        return CallNextHookEx(keyboard,n,w,l);
+    }
+    static Input Key(ushort vk,ushort scan,uint flags)=>new Input{type=1,data=new Union{key=new KeyInput{vk=vk,scan=scan,flags=flags,extra=new UIntPtr(Marker)}}};
+    delegate IntPtr HookProc(int n,IntPtr w,IntPtr l);
+    [StructLayout(LayoutKind.Sequential)] struct KeyData{public uint vk,scan,flags,time;public UIntPtr extra;}
+    [StructLayout(LayoutKind.Sequential)] struct Rect{public int l,t,r,b;}
+    [StructLayout(LayoutKind.Sequential)] struct GuiInfo{public int size;public uint flags;public IntPtr active,focus,capture,menu,move,caret;public Rect rect;}
+    [StructLayout(LayoutKind.Sequential)] struct Input{public uint type;public Union data;}
+    [StructLayout(LayoutKind.Explicit)] struct Union{[FieldOffset(0)]public KeyInput key;[FieldOffset(0)]public MouseInput mouse;}
+    [StructLayout(LayoutKind.Sequential)] struct KeyInput{public ushort vk,scan;public uint flags,time;public UIntPtr extra;}
+    [StructLayout(LayoutKind.Sequential)] struct MouseInput{public int dx,dy;public uint data,flags,time;public UIntPtr extra;}
+    [DllImport("user32.dll",SetLastError=true)]static extern IntPtr SetWindowsHookEx(int id,HookProc proc,IntPtr mod,uint tid);
+    [DllImport("user32.dll")]static extern bool UnhookWindowsHookEx(IntPtr h);
+    [DllImport("user32.dll")]static extern IntPtr CallNextHookEx(IntPtr h,int n,IntPtr w,IntPtr l);
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]static extern IntPtr GetModuleHandle(string name);
+    [DllImport("user32.dll")]static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")]static extern short GetKeyState(int key);
+    [DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,IntPtr pid);
+    [DllImport("user32.dll")]static extern IntPtr GetKeyboardLayout(uint id);
+    [DllImport("user32.dll")]static extern bool GetGUIThreadInfo(uint id,ref GuiInfo info);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr h,StringBuilder name,int max);
+    [DllImport("user32.dll",EntryPoint="GetWindowLongW")]static extern int GetWindowLong(IntPtr h,int index);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr w,IntPtr l,uint flags,uint timeout,out IntPtr result);
+    [DllImport("user32.dll",SetLastError=true)]static extern uint SendInput(uint count,Input[] input,int size);
+}
+}

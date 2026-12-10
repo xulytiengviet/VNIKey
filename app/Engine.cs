@@ -1,0 +1,48 @@
+using System;
+namespace VNIKey {
+internal static class Engine {
+    static string Row(char c) { foreach(var s in Rules.Rows) if(s.IndexOf(c)>=0) return s; return null; }
+    static char Base(char c) => char.ToLowerInvariant(Row(c)?[0] ?? c);
+    static int Tone(char c) => Row(c)?.IndexOf(c) ?? 0;
+    static char Mark(char c,int t) => Row(c)?[t] ?? c;
+    static int Target(char[] a) {
+        var v=new int[3]; int n=0;
+        for(int i=0;i<a.Length;i++) if(Row(a[i])!=null) {
+            if(i==1 && a.Length>2 && Row(a[2])!=null && ((Base(a[0])=='q'&&Base(a[i])=='u')||(Base(a[0])=='g'&&Base(a[i])=='i'))) continue;
+            if(n==3 || (n>0&&i!=v[n-1]+1)) return -1; v[n++]=i;
+        }
+        if(n==0)return -1;
+        foreach(var s in new[]{"êơ","âăô","ư"}) for(int i=0;i<n;i++) if(s.IndexOf(Base(a[v[i]]))>=0)return v[i];
+        return n==3?v[1]:n==2&&v[1]<a.Length-1?v[1]:v[0];
+    }
+    static char Shape(char c,string pairs) {
+        int i=pairs.IndexOf(Base(c)); if(i<0||i%2!=0)return c;
+        char x=pairs[i+1]; return Mark(char.IsUpper(c)?char.ToUpperInvariant(x):x,Tone(c));
+    }
+    internal static string Apply(string word,char key) {
+        if(string.IsNullOrEmpty(word)||word.Length>32||key<'0'||key>'9')return null;
+        var a=word.Normalize().ToCharArray(); int old=0;
+        foreach(char c in a) if(Tone(c)>0){old=Tone(c);break;}
+        if(key=='9'){if(a[0]=='d'||a[0]=='D')a[0]=a[0]=='d'?'đ':'Đ';}
+        else if(key<='5'){
+            int i=Target(a);if(i<0&&key!='0')return null;
+            for(int j=0;j<a.Length;j++)a[j]=Mark(a[j],0);
+            if(i>=0)a[i]=Mark(a[i],key-'0');
+        } else {
+            string pairs=Rules.Shapes[key-'6'];
+            for(int i=a.Length-1;i>=0;i--){
+                if(key=='7'&&i==1&&Base(a[0])=='q'&&Base(a[i])=='u'&&a.Length>2&&Row(a[2])!=null)continue;
+                char x=Shape(a[i],pairs);if(x==a[i])continue;
+                if(key=='7'&&Base(a[i])=='o'&&i>0&&Base(a[i-1])=='u'&&!(i==2&&Base(a[0])=='q'))a[i-1]=Shape(a[i-1],pairs);
+                a[i]=x;break;
+            }
+            if(old>0){int i=Target(a);if(i>=0){for(int j=0;j<a.Length;j++)a[j]=Mark(a[j],0);a[i]=Mark(a[i],old);}}
+        }
+        string output=new string(a).Normalize();return output==word?null:output;
+    }
+    internal static int SelfTest(){
+        for(int i=0;i<Rules.Cases.GetLength(0);i++)if(Apply(Rules.Cases[i,0],Rules.Cases[i,1][0])!=Rules.Cases[i,2])return i+1;
+        return 0;
+    }
+}
+}
