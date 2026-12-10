@@ -69,12 +69,13 @@ class Tip final:public ITfTextInputProcessorEx,public ITfKeyEventSink,public ITf
         if(key>='A'&&key<='Z'){bool upper=down(VK_SHIFT)^((GetKeyState(VK_CAPITAL)&1)!=0);return wchar_t(key+(upper?0:32));}
         if(!down(VK_SHIFT)&&key>='0'&&key<='9')return wchar_t(key);
         if(!down(VK_SHIFT)&&key>=VK_NUMPAD0&&key<=VK_NUMPAD9)return wchar_t(L'0'+key-VK_NUMPAD0);
+        if(key==VK_SPACE&&!down(VK_SHIFT))return L' ';
         return key==VK_BACK&&!down(VK_SHIFT)?8:0;
     }
     bool wants(ITfContext* c,wchar_t ch){
         if(!c||secure||explicitlyClosed(mgr.Get())||compartment(c,GUID_COMPARTMENT_KEYBOARD_DISABLED)||compartment(c,GUID_COMPARTMENT_EMPTYCONTEXT))return false;
         if(ch>=L'a'&&ch<=L'z'||ch>=L'A'&&ch<=L'Z')return true;
-        return comp&&ctx.Get()==c&&(ch==8||(ch>=L'0'&&ch<=L'9'));
+        return comp&&ctx.Get()==c&&(ch==8||(ch>=L'0'&&ch<=L'9')||(ch==L' '&&vni::correct(state.word)!=state.word));
     }
     HRESULT change(ITfContext* c,TfEditCookie ec,wchar_t ch,bool& consumed){
         TF_SELECTION selection{};ULONG got=0;

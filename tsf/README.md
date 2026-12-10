@@ -1,4 +1,4 @@
-# VNIKey 1.3.0 - TSF Preview
+# VNIKey 2.0.0 - TSF Preview
 
 Experimental native COM TIP; independent implementation of Windows SDK interfaces, architecture inspired by [MicrosoftSampleIME](https://github.com/fanlusky/MicrosoftSampleIME). No third-party implementation copied; MIT, Long Ngo.
 

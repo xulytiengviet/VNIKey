@@ -22,6 +22,25 @@ function shape(c: string, pairs: string) {
   if(i<0||i%2!==0) return c;
   const n=pairs[i+1]; return mark(c===c.toUpperCase()?n.toUpperCase():n,tone(c));
 }
+// Conservative spelling list: exact complete words only, never a language model.
+export const corrections: [string,string][] = [["nghành","ngành"],["nghỉa","nghĩa"],["khuyếch","khuếch"],["xữ","xử"]];
+export function correct(word: string): string {
+  const lower = word.toLowerCase();
+  const hit = corrections.find(([a])=>a===lower);
+  if (!hit) return word;
+  if (word===word.toUpperCase()) return hit[1].toUpperCase();
+  if (word===lower) return hit[1];
+  if (word===word[0].toUpperCase()+lower.slice(1)) return hit[1][0].toUpperCase()+hit[1].slice(1);
+  return word;
+}
+export function normalizeWord(word: string): string {
+  const a=[...word.normalize("NFC")];
+  // A horn entered before the next vowel extends to ươ.
+  for(let i=1;i<a.length;i++) if(base(a[i-1])==="ư"&&base(a[i])==="o") a[i]=shape(a[i],shapes["7"]);
+  const t=a.map(tone).find(n=>n>0)??0, at=target(a);
+  if(t&&at>=0&&eligible(a.join(""))){for(let i=0;i<a.length;i++) a[i]=mark(a[i],0);a[at]=mark(a[at],t);}
+  return a.join("");
+}
 export function apply(word: string,key: string): string | null {
   if(!word || word.length>32 || !/^[0-9]$/.test(key) || !eligible(word)) return null;
   const a=[...word.normalize("NFC")]; const old=a.map(tone).find(t=>t>0)??0;
@@ -42,6 +61,23 @@ export function apply(word: string,key: string): string | null {
   }
   const out=a.join("").normalize("NFC"); return out===word?null:out;
 }
+export function convertDraft(input: string): string {
+  let out="", word="", previous="", last="", literal=false;
+  for(const c of input){
+    if(/^[0-9]$/.test(c)){
+      if(!literal&&last===c&&previous){out+=previous+c;word=previous=last="";literal=true;continue;}
+      const next=literal?null:apply(word,c);
+      if(next!==null){previous=word;last=c;word=next;continue;}
+      out+=word+c;word=previous=last="";literal=true;
+    }else if(/^\p{L}$/u.test(c)){
+      if(literal)out+=c;else if(word.length>=32){out+=word+c;word="";literal=true;}else word=normalizeWord(word+c);
+      previous=last="";
+    }else{out+=correct(word)+c;word=previous=last="";literal=false;}
+  }
+  return out+word;
+}
+export const sequences: [string,string][] = [["ho2an","hoàn"],["ti1e6ng","tiếng"],["du7ong2","dường"],["d9u7ong2","đường"],["tinh1","tính"],["da6u1","dấu"],["tie6ng1","tiếng"],["Vie6t5","Việt"],["Ban5 oi7 the61 nao2 roi62","Bạn ơi thế nào rồi"],["nghanh2 ","ngành "],["nghia3 ","nghĩa "],["Windows11","Windows11"],["a11","a1"],["chu74","chữ"],["co74","cỡ"]];
+for(const [s,e] of sequences) assert.equal(convertDraft(s),e,s);
 export const cases: [string,string,string|null][] = [
  ["a","1","á"],["a","2","à"],["a","3","ả"],["a","4","ã"],["a","5","ạ"],
  ["tieng","6","tiêng"],["tiêng","1","tiếng"],["Viet","6","Viêt"],["Viêt","5","Việt"],
@@ -56,7 +92,7 @@ for(const [w,k,e] of cases) assert.equal(apply(w,k),e,w+"+"+k);
 if(process.argv.includes("--generate")) {
   mkdirSync("app/Generated",{recursive:true});
   const q=(s:string|null)=>s===null?"null":JSON.stringify(s);
-  writeFileSync("app/Generated/Rules.g.cs","// Generated from core/rules.ts; do not edit.\nnamespace VNIKey { internal static class Rules { internal const string Grammar = "+q(grammar)+"; internal static readonly string[] Rows = {"+rows.map(q).join(",")+"}; internal static readonly string[] Shapes = {"+[shapes["6"],shapes["7"],shapes["8"]].map(q).join(",")+"}; internal static readonly string[,] Cases = {"+cases.map(c=>"{"+c.map(q).join(",")+"}").join(",")+"}; } }\n");
+  writeFileSync("app/Generated/Rules.g.cs","// Generated from core/rules.ts; do not edit.\nnamespace VNIKey { internal static class Rules { internal const string Grammar = "+q(grammar)+"; internal static readonly string[] Rows = {"+rows.map(q).join(",")+"}; internal static readonly string[] Shapes = {"+[shapes["6"],shapes["7"],shapes["8"]].map(q).join(",")+"}; internal static readonly string[,] Corrections = {"+corrections.map(c=>"{"+c.map(q).join(",")+"}").join(",")+"}; internal static readonly string[,] Sequences = {"+sequences.map(c=>"{"+c.map(q).join(",")+"}").join(",")+"}; internal static readonly string[,] Cases = {"+cases.map(c=>"{"+c.map(q).join(",")+"}").join(",")+"}; } }\n");
   // Shared brand icon: pure bright yellow (#FFFF00) V on blood red (#8B0000).
   // Multiple native sizes for Windows taskbar, notification area, and high DPI.
   const sizes=[16,24,32,48];

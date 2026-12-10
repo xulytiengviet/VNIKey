@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "VNIKey - Yêu tiếng Việt (Google)",
+  "version": "2.0.0",
+  "description": "VNI trực tiếp trong ô tìm kiếm Google. Ngoại tuyến, không lưu phím gõ.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.google.com/*",
+        "https://www.google.com.vn/*"
+      ],
+      "js": [
+        "engine.js",
+        "search.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

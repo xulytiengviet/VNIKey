@@ -24,7 +24,7 @@ internal sealed class MainForm : Form {
     readonly ToolStripMenuItem compatibility=new ToolStripMenuItem("Tương thích thử nghiệm");
     bool exiting,hotkey,zaloHotkey;
     public MainForm(){
-        Text="VNIKey 1.3.2";Icon=logo;Font=new Font("Segoe UI",9F);
+        Text="VNIKey 2.0.0 - Preview";Icon=logo;Font=new Font("Segoe UI",9F);
         AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(448,310);
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
         var control=new GroupBox{Text="Điều khiển",Location=new Point(10,8),Size=new Size(330,104)};

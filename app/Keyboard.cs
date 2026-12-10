@@ -107,6 +107,30 @@ internal sealed class Keyboard : IDisposable {
         if(!PermitFallback(true,FocusGuard.NoTextPattern,true,false)||PermitFallback(false,FocusGuard.NoTextPattern,true,false)||PermitFallback(true,FocusGuard.Unverified,true,false)||PermitFallback(true,FocusGuard.TimedOut,true,false)||PermitFallback(true,FocusGuard.NoTextPattern,false,false)||PermitFallback(true,FocusGuard.NoTextPattern,true,true))return 103;
         return 0;
     }
+    // Returns true if the physical key must be consumed (including partial delivery).
+    bool ReplaceWord(IntPtr now,int epoch,int vk,string next,bool undo,char digit,bool space=false){
+        int common=0;while(common<word.Length&&common<next.Length&&word[common]==next[common])common++;
+        bool selected=false;
+        if(needsProbe){
+            int verified=guard?.VerifySuffix(now,GetForegroundWindow(),word)??-1;
+            bool fallback=PermitFallback(Compatibility,verified,guard?.CanFallback(now,GetForegroundWindow())??false,false);
+            if((verified<0&&!fallback)||CurrentEdit()!=now||(guard?.Epoch??0)!=epoch){
+                Status(verified==FocusGuard.NoTextPattern?"Thiếu TextPattern - dùng TSF hoặc tiện ích Google":verified==FocusGuard.TimedOut?"UIA phản hồi chậm":"Không xác minh được âm tiết");Reset();return false;
+            }
+            selected=verified==1;
+        }
+        if(draftRoute&&(CurrentEdit()!=now||!draftRoute)){Reset();return false;}
+        if(CurrentEdit()!=now||(!draftRoute&&(guard?.Epoch??0)!=epoch)){Reset();return false;}
+        int deletes=DeleteCount(word,next,selected);
+        var events=new Input[2*(deletes+next.Length-common+(space?1:0))];int i=0;
+        for(int j=0;j<deletes;j++){events[i++]=Key(0,0x0e,8);events[i++]=Key(0,0x0e,10);}
+        for(int j=common;j<next.Length;j++){events[i++]=Key(0,next[j],4);events[i++]=Key(0,next[j],6);}
+        if(space){events[i++]=Key(0,0x39,8);events[i++]=Key(0,0x39,10);}
+        uint sent=SendInput((uint)events.Length,events,Marshal.SizeOf(typeof(Input)));
+        if(sent==events.Length){Status("SendInput đã nhận sự kiện - chưa xác minh hiển thị");eatenDigits[vk]=true;
+            if(undo||space)Reset();else{previous=digit=='\0'?"":word;previousDigit=digit;word=next;}return true;}
+        Status("Windows từ chối một phần hoặc toàn bộ Unicode");Reset();if(sent>0){eatenDigits[vk]=true;return true;}return false;
+    }
     IntPtr OnMouse(int n,IntPtr w,IntPtr l){
         long msg=w.ToInt64();if(n>=0&&(msg==0x201||msg==0x204||msg==0x207||msg==0x20B||msg==0x20A)){if(DraftActive)EndDraft();Reset();guard?.Invalidate();}
         return CallNextHookEx(mouse,n,w,l);
@@ -134,9 +158,18 @@ internal sealed class Keyboard : IDisposable {
                 if(!MatchesAscii(vk,layout)){Status("Layout không tương thích ASCII");Reset();return CallNextHookEx(keyboard,n,w,l);}
                 ClearUndo();
                 if(word.Length>=32){Reset();overflow=true;}
-                if(!overflow){bool upper=shift^((GetKeyState(0x14)&1)!=0);word+=(char)(vk+(upper?0:32));}
+                if(!overflow){bool upper=shift^((GetKeyState(0x14)&1)!=0);string raw=word+(char)(vk+(upper?0:32));string next=Engine.NormalizeWord(raw);
+                    if(next!=raw&&word.Length>0){if(ReplaceWord(now,epoch,vk,next,false,'\0'))return new IntPtr(1);Reset();}
+                    else word=raw;
+                }
             } else if(vk==8&&!shift){
-                ClearUndo();if(word.Length>0)word=word.Substring(0,word.Length-1);else Reset();
+                ClearUndo();if(word.Length>0){string raw=word.Substring(0,word.Length-1);string next=Engine.NormalizeWord(raw);
+                    if(next!=raw){if(ReplaceWord(now,epoch,vk,next,false,'\0'))return new IntPtr(1);Reset();}else word=raw;
+                }else Reset();
+            } else if(vk==32&&!shift&&!overflow){
+                string next=Engine.Correct(word);
+                if(next!=word&&ReplaceWord(now,epoch,vk,next,false,'\0',true))return new IntPtr(1);
+                Reset();
             } else if(!shift&&!overflow&&((vk>=0x30&&vk<=0x39)||(vk>=0x60&&vk<=0x69))){
                 if(vk<0x60&&!MatchesAscii(vk,layout)){Status("Layout số không tương thích");Reset();return CallNextHookEx(keyboard,n,w,l);}
                 char digit=(char)('0'+(vk>=0x60?vk-0x60:vk-0x30));
@@ -144,29 +177,7 @@ internal sealed class Keyboard : IDisposable {
                 string next=undo?previous+digit:Engine.Apply(word,digit);
                 if(next!=null){
                     Status("Đã tính dấu VNI - đang kiểm tra đường nhập");
-                    int common=0;while(common<word.Length&&common<next.Length&&word[common]==next[common])common++;
-                    bool selected=false;
-                    if(needsProbe){
-                        // Verify rich editor suffix, focus and selection before any synthetic replacement.
-                        int verified=guard?.VerifySuffix(now,GetForegroundWindow(),word)??-1;
-                        bool fallback=PermitFallback(Compatibility,verified,guard?.CanFallback(now,GetForegroundWindow())??false,false);
-                        if((verified<0&&!fallback)||CurrentEdit()!=now||(guard?.Epoch??0)!=epoch){
-                            Status(verified==FocusGuard.NoTextPattern?"Thiếu TextPattern - thử TSF hoặc chế độ tương thích":verified==FocusGuard.TimedOut?"UIA phản hồi chậm":"Không xác minh được âm tiết");
-                            Reset();return CallNextHookEx(keyboard,n,w,l);
-                        }
-                        Status(fallback?"Tương thích - ValuePattern":"Đã xác minh vùng nhập");
-                        selected=verified==1;
-                    }
-                    if(draftRoute&&(CurrentEdit()!=now||!draftRoute)){Reset();return CallNextHookEx(keyboard,n,w,l);}
-                    int deletes=DeleteCount(word,next,selected);
-                    int count=2*(deletes+next.Length-common),i=0;
-                    var events=new Input[count];
-                    for(int j=0;j<deletes;j++){events[i++]=Key(0,0x0e,8);events[i++]=Key(0,0x0e,10);}
-                    for(int j=common;j<next.Length;j++){events[i++]=Key(0,next[j],4);events[i++]=Key(0,next[j],6);}
-                    uint sent=SendInput((uint)events.Length,events,Marshal.SizeOf(typeof(Input)));
-                    if(sent!=events.Length)Status("Windows từ chối một phần hoặc toàn bộ Unicode");
-                    if(sent==events.Length){Status(draftRoute?"Zalo PC - đã truyền Unicode, chưa xác minh hiển thị":"SendInput đã nhận đủ sự kiện - chưa xác minh hiển thị");eatenDigits[vk]=true;if(undo)Reset();else{previous=word;previousDigit=digit;word=next;}return new IntPtr(1);}
-                    Reset();if(sent>0){eatenDigits[vk]=true;return new IntPtr(1);}
+                    if(ReplaceWord(now,epoch,vk,next,undo,digit))return new IntPtr(1);
                 } else {Status(word.Length==0?"Bộ đệm âm tiết rỗng - focus chưa sẵn sàng hoặc đã reset":"Không có phép biến đổi VNI hợp lệ");Reset();}
             } else {Reset();if(vk==9||vk==13||vk==27||(vk>=33&&vk<=40)||vk==46){if(DraftActive)EndDraft();guard?.Invalidate();}}
         }catch{Status("Ngoại lệ trong đường nhập - đã reset");Reset();}

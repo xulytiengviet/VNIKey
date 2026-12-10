@@ -1,4 +1,10 @@
-# VNIKey 1.3.2 - Universal Compatibility Engine
+# VNIKey 2.0.0 - Universal Native Input Engine (Preview)
+
+**2.0 Preview:** Lõi VNI đặt lại thanh khi gõ tiếp, mở rộng ư thành ươ khi gõ o, sửa chính tả danh sách nhỏ khi kết thúc từ bằng dấu cách (soạn cục bộ còn sửa ở dấu phân cách). Giữ cách đặt dấu truyền thống (hòa, hoàn). Portable và TSF dùng cùng dữ liệu quy tắc và fixture. Tự sửa không phải AI, không suy đoán từ có nghĩa; tắt bộ gõ để nhập mã hoặc tên riêng nguyên văn. Không nới lỏng xác minh vùng nhập nhạy cảm. 
+- Google search trên trang web: thử [tiện ích DOM riêng](browser/README.md) cho Chrome/Edge, không cần SendInput. Không chạy đồng thời với bộ gõ Windows.
+- Thanh địa chỉ, Zalo PC, ứng dụng khác: [TSF native preview](tsf/README.md) là đường ưu tiên thử nghiệm; Portable giữ kiểm tra UIA và fallback hạn chế.
+- [Ma trận kiểm thử 2.0](tests/v2-regression.md). Chưa kiểm chứng trên Zalo/Google/Office thật, không tuyên bố tương thích hoàn toàn. 
+
 Long Ngo phát triển. Một bảng mã Unicode NFC, một kiểu gõ VNI, giao diện C# WinForms tiếng Việt, biểu tượng V vàng sáng (#FFFF00) trên nền đỏ máu (#8B0000). Rê chuột lên biểu tượng khay hệ thống để thấy lời nhắn **Yêu tiếng Việt**, ở cả chế độ V và E.
 
 ## Tải VNIKey

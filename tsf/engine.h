@@ -23,6 +23,23 @@ inline int target(const std::wstring& a){
     return v.size()==3?v[1]:v.size()==2&&v[1]<int(a.size())-1?v[1]:v[0];
 }
 inline wchar_t shape(wchar_t c,std::wstring_view p){auto i=p.find(base(c));if(i==p.npos||i%2)return c;auto x=p[i+1];int r=row(x);if(row(c)>=12)x=Rows[r+12][0];return mark(x,tone(c));}
+inline std::wstring correct(const std::wstring& w){
+    if(w.empty())return w;
+    std::wstring l;for(auto c:w){int r=row(c);l+=r>=12?Rows[r-12][tone(c)]:lower(c);}
+    for(auto& p:Corrections)if(l==p.input){
+        std::wstring hit=p.output,upper=hit;
+        for(auto& c:upper){int r=row(c);if(r>=0)c=Rows[r%12+12][tone(c)];else if(c==L'đ')c=L'Đ';else if(c>=L'a'&&c<=L'z')c-=32;}
+        if(w==l)return hit;
+        std::wstring origUpper=l;for(auto& c:origUpper){int r=row(c);if(r>=0)c=Rows[r%12+12][tone(c)];else if(c==L'đ')c=L'Đ';else if(c>=L'a'&&c<=L'z')c-=32;}
+        if(w==origUpper)return upper;
+        if(w==origUpper.substr(0,1)+l.substr(1))return upper.substr(0,1)+hit.substr(1);
+    }return w;
+}
+inline std::wstring normalizeWord(std::wstring a){
+    for(size_t i=1;i<a.size();i++)if(base(a[i-1])==L'ư'&&base(a[i])==L'o')a[i]=shape(a[i],Shapes[1]);
+    int t=0;for(auto c:a)if((t=tone(c))>0)break;
+    int at=target(a);if(t>0&&at>=0&&eligible(a)){for(auto& c:a)c=mark(c,0);a[at]=mark(a[at],t);}return a;
+}
 inline std::wstring apply(const std::wstring& w,wchar_t key){
     if(w.empty()||w.size()>32||key<L'0'||key>L'9'||!eligible(w))return {};
     auto a=w;int old=0;for(auto c:a)if((old=tone(c))>0)break;
@@ -41,13 +58,14 @@ struct State {
     wchar_t digit=0;
     void clear(){word.clear();previous.clear();digit=0;}
     bool step(wchar_t c){ // true: end composition after writing
-        if(c==8){if(!word.empty())word.pop_back();previous.clear();digit=0;return word.empty();}
+        if(c==8){if(!word.empty())word.pop_back();word=normalizeWord(word);previous.clear();digit=0;return word.empty();}
         if(c>=L'0'&&c<=L'9'){
             if(digit==c&&!previous.empty()){word=previous+c;return true;}
             auto next=vni::apply(word,c);if(next.empty()){word+=c;return true;}
             previous=word;digit=c;word=next;return false;
         }
-        previous.clear();digit=0;word+=c;return word.size()>=32;
+        if(c==L' '){word=correct(word)+c;return true;}
+        previous.clear();digit=0;word=normalizeWord(word+c);return word.size()>=32;
     }
 };
 }
