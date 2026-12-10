@@ -13,7 +13,33 @@ internal sealed class Keyboard : IDisposable {
     FocusGuard guard;
     bool overflow, needsProbe;
     readonly bool[] eatenDigits=new bool[256];
-    IntPtr layout;
+    IntPtr layout, draftWindow, draftFocus, draftLayout;
+    uint draftThread;
+    int draftTick;
+    bool draftRoute;
+    internal bool DraftActive=>draftWindow!=IntPtr.Zero;
+    internal void EndDraft(){draftWindow=draftFocus=draftLayout=IntPtr.Zero;draftThread=0;draftRoute=false;Reset();}
+    internal bool ArmZaloDraft(){
+        EndDraft();if(!Enabled)return false;
+        IntPtr win=GetForegroundWindow();uint tid=GetWindowThreadProcessId(win,out uint pid);
+        if(tid==0||pid==0)return false;
+        try{using(var p=System.Diagnostics.Process.GetProcessById((int)pid)){if(!p.ProcessName.Equals("Zalo",StringComparison.OrdinalIgnoreCase))return false;}}catch{return false;}
+        var g=new GuiInfo{size=Marshal.SizeOf(typeof(GuiInfo))};
+        if(!GetGUIThreadInfo(tid,ref g)||g.focus==IntPtr.Zero||guard==null||guard.KnownBlocked(g.focus,win))return false;
+        var name=new StringBuilder(64);GetClassName(g.focus,name,name.Capacity);
+        if(name.ToString().Equals("Edit",StringComparison.OrdinalIgnoreCase)||name.ToString().StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase)){
+            if((GetWindowLong(g.focus,-16)&0x820)!=0)return false;
+            if(SendMessageTimeout(g.focus,0x00D2,IntPtr.Zero,IntPtr.Zero,2,20,out IntPtr password)==IntPtr.Zero||password!=IntPtr.Zero)return false;
+        }
+        draftWindow=win;draftFocus=g.focus;draftThread=tid;draftLayout=GetKeyboardLayout(tid);draftTick=Environment.TickCount;
+        if(draftLayout==IntPtr.Zero){EndDraft();return false;}layout=draftLayout;focus=g.focus;
+        LastStatus="Zalo PC - phiên gõ thử nghiệm đã bật";return true;
+    }
+    bool DraftMatches(IntPtr win,IntPtr hwnd,uint tid,IntPtr hkl){
+        if(!DraftActive)return false;
+        if(win!=draftWindow||hwnd!=draftFocus||tid!=draftThread||hkl!=draftLayout||unchecked(Environment.TickCount-draftTick)>60000||guard==null||guard.KnownBlocked(hwnd,win)){EndDraft();return false;}
+        return true;
+    }
     internal bool Compatibility {get;private set;}
     internal string LastStatus {get;private set;}="Chưa có lần xử lý phím số";
     string focusReason="Chưa xác định vùng nhập";
@@ -31,6 +57,7 @@ internal sealed class Keyboard : IDisposable {
         if(mouse==IntPtr.Zero){Stop();return false;}guard=new FocusGuard();guard.Start();return true;
     }
     internal void Stop(){
+        EndDraft();
         if(keyboard!=IntPtr.Zero)UnhookWindowsHookEx(keyboard);
         if(mouse!=IntPtr.Zero)UnhookWindowsHookEx(mouse);
         keyboard=mouse=focus=layout=IntPtr.Zero;Array.Clear(eatenDigits,0,eatenDigits.Length);guard?.Dispose();guard=null;Reset();
@@ -40,17 +67,19 @@ internal sealed class Keyboard : IDisposable {
     public void Dispose()=>Stop();
     static bool Down(int vk)=>(GetAsyncKeyState(vk)&0x8000)!=0;
     IntPtr CurrentEdit(){
-        needsProbe=false;focusReason="Không có cửa sổ nhập liệu";
-        uint thread=GetWindowThreadProcessId(GetForegroundWindow(),IntPtr.Zero);
-        if(thread==0)return IntPtr.Zero;
+        needsProbe=false;draftRoute=false;focusReason="Không có cửa sổ nhập liệu";
+        IntPtr window=GetForegroundWindow();uint thread=GetWindowThreadProcessId(window,IntPtr.Zero);
+        if(thread==0){if(DraftActive)EndDraft();return IntPtr.Zero;}
         IntPtr activeLayout=GetKeyboardLayout(thread);
         if(activeLayout!=layout){Reset();layout=activeLayout;}
         if(activeLayout==IntPtr.Zero){focusReason="Không lấy được layout bàn phím";return IntPtr.Zero;}
         var g=new GuiInfo{size=Marshal.SizeOf(typeof(GuiInfo))};
-        if(!GetGUIThreadInfo(thread,ref g)||g.focus==IntPtr.Zero){focusReason="Windows không cung cấp HWND focus";return IntPtr.Zero;}
+        if(!GetGUIThreadInfo(thread,ref g)||g.focus==IntPtr.Zero){if(DraftActive)EndDraft();focusReason="Windows không cung cấp HWND focus";return IntPtr.Zero;}
         var cls=new StringBuilder(64);GetClassName(g.focus,cls,cls.Capacity);
         string s=cls.ToString();
+        bool armed=DraftMatches(window,g.focus,thread,activeLayout);
         if(!s.Equals("Edit",StringComparison.OrdinalIgnoreCase)&&!s.StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase)) {
+            if(armed){draftRoute=true;focusReason="Zalo PC - phiên nháp chủ động";return g.focus;}
             needsProbe=true;
             focusReason=guard?.Describe(g.focus,GetForegroundWindow())??"UIA chưa khởi động";
             return guard!=null&&guard.Allows(g.focus,GetForegroundWindow())?g.focus:IntPtr.Zero;
@@ -79,7 +108,7 @@ internal sealed class Keyboard : IDisposable {
         return 0;
     }
     IntPtr OnMouse(int n,IntPtr w,IntPtr l){
-        long msg=w.ToInt64();if(n>=0&&(msg==0x201||msg==0x204||msg==0x207||msg==0x20B||msg==0x20A)){Reset();guard?.Invalidate();}
+        long msg=w.ToInt64();if(n>=0&&(msg==0x201||msg==0x204||msg==0x207||msg==0x20B||msg==0x20A)){if(DraftActive)EndDraft();Reset();guard?.Invalidate();}
         return CallNextHookEx(mouse,n,w,l);
     }
     IntPtr OnKey(int n,IntPtr w,IntPtr l){
@@ -94,9 +123,11 @@ internal sealed class Keyboard : IDisposable {
             if(message==0x101||message==0x105){if(eatenDigits[vk]){eatenDigits[vk]=false;return new IntPtr(1);}return CallNextHookEx(keyboard,n,w,l);}
             if(eatenDigits[vk])return new IntPtr(1);
             diagnosticDigit=((vk>=0x30&&vk<=0x39)||(vk>=0x60&&vk<=0x69))&&!Down(0x10);
-            if(vk==0x10||vk==0xA0||vk==0xA1)return CallNextHookEx(keyboard,n,w,l);
-            if(Down(0x11)||Down(0x12)||Down(0x5B)||Down(0x5C)){Reset();guard?.Invalidate();return CallNextHookEx(keyboard,n,w,l);}
-            IntPtr now=CurrentEdit();int epoch=guard?.Epoch??0;if(now!=focus||epoch!=focusEpoch){Reset();focus=now;focusEpoch=epoch;}
+            if(vk==0x10||vk==0xA0||vk==0xA1||vk==0x11||vk==0x12||(vk>=0xA2&&vk<=0xA5))return CallNextHookEx(keyboard,n,w,l);
+            if(vk==0x5A&&Down(0x11)&&Down(0x12)&&!Down(0x10))return CallNextHookEx(keyboard,n,w,l);
+            if(Down(0x11)||Down(0x12)||Down(0x5B)||Down(0x5C)){if(DraftActive)EndDraft();Reset();guard?.Invalidate();return CallNextHookEx(keyboard,n,w,l);}
+            IntPtr now=CurrentEdit();int epoch=guard?.Epoch??0;if(now!=focus||(!draftRoute&&epoch!=focusEpoch)){Reset();focus=now;focusEpoch=epoch;}
+            if(draftRoute)draftTick=Environment.TickCount;
             if(now==IntPtr.Zero){Status(focusReason);Reset();return CallNextHookEx(keyboard,n,w,l);}
             bool shift=Down(0x10);
             if(vk>=0x41&&vk<=0x5A){
@@ -126,6 +157,7 @@ internal sealed class Keyboard : IDisposable {
                         Status(fallback?"Tương thích - ValuePattern":"Đã xác minh vùng nhập");
                         selected=verified==1;
                     }
+                    if(draftRoute&&(CurrentEdit()!=now||!draftRoute)){Reset();return CallNextHookEx(keyboard,n,w,l);}
                     int deletes=DeleteCount(word,next,selected);
                     int count=2*(deletes+next.Length-common),i=0;
                     var events=new Input[count];
@@ -133,10 +165,10 @@ internal sealed class Keyboard : IDisposable {
                     for(int j=common;j<next.Length;j++){events[i++]=Key(0,next[j],4);events[i++]=Key(0,next[j],6);}
                     uint sent=SendInput((uint)events.Length,events,Marshal.SizeOf(typeof(Input)));
                     if(sent!=events.Length)Status("Windows từ chối một phần hoặc toàn bộ Unicode");
-                    if(sent==events.Length){Status("SendInput đã nhận đủ sự kiện - chưa xác minh hiển thị");eatenDigits[vk]=true;if(undo)Reset();else{previous=word;previousDigit=digit;word=next;}return new IntPtr(1);}
+                    if(sent==events.Length){Status(draftRoute?"Zalo PC - đã truyền Unicode, chưa xác minh hiển thị":"SendInput đã nhận đủ sự kiện - chưa xác minh hiển thị");eatenDigits[vk]=true;if(undo)Reset();else{previous=word;previousDigit=digit;word=next;}return new IntPtr(1);}
                     Reset();if(sent>0){eatenDigits[vk]=true;return new IntPtr(1);}
                 } else {Status(word.Length==0?"Bộ đệm âm tiết rỗng - focus chưa sẵn sàng hoặc đã reset":"Không có phép biến đổi VNI hợp lệ");Reset();}
-            } else {Reset();if(vk==9||vk==13||vk==27||(vk>=33&&vk<=40)||vk==46)guard?.Invalidate();}
+            } else {Reset();if(vk==9||vk==13||vk==27||(vk>=33&&vk<=40)||vk==46){if(DraftActive)EndDraft();guard?.Invalidate();}}
         }catch{Status("Ngoại lệ trong đường nhập - đã reset");Reset();}
         return CallNextHookEx(keyboard,n,w,l);
     }
@@ -157,6 +189,7 @@ internal sealed class Keyboard : IDisposable {
     [DllImport("user32.dll")]static extern short GetKeyState(int key);
     [DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,IntPtr pid);
+    [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
     [DllImport("user32.dll")]static extern IntPtr GetKeyboardLayout(uint id);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern uint MapVirtualKeyEx(uint code,uint mode,IntPtr hkl);
     [DllImport("user32.dll")]static extern bool GetGUIThreadInfo(uint id,ref GuiInfo info);

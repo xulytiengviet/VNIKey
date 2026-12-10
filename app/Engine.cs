@@ -48,8 +48,24 @@ internal static class Engine {
         }
         string output=new string(a).Normalize();return output==word?null:output;
     }
+    // Explicit local composer: transform raw VNI text without hooks or target metadata.
+    internal static string ConvertDraft(string input){
+        var output=new StringBuilder();string word="",previous="";char last='\0';bool literal=false;
+        foreach(char c in input){
+            if(c>='0'&&c<='9'){
+                if(!literal&&last==c&&previous.Length>0){output.Append(previous).Append(c);word=previous="";last='\0';literal=true;continue;}
+                string next=literal?null:Apply(word,c);
+                if(next!=null){previous=word;last=c;word=next;continue;}
+                output.Append(word).Append(c);word=previous="";last='\0';literal=true;continue;
+            }
+            if(char.IsLetter(c)){if(literal)output.Append(c);else if(word.Length>=32){output.Append(word).Append(c);word="";literal=true;}else word+=c;previous="";last='\0';}
+            else{output.Append(word).Append(c);word=previous="";last='\0';literal=false;}
+        }
+        return output.Append(word).ToString();
+    }
     internal static int SelfTest(){
         for(int i=0;i<Rules.Cases.GetLength(0);i++)if(Apply(Rules.Cases[i,0],Rules.Cases[i,1][0])!=Rules.Cases[i,2])return i+1;
+        if(ConvertDraft("Ban5 oi7 the61 nao2 roi62")!="Bạn ơi thế nào rồi"||ConvertDraft("chu74 co74 test123 a11")!="chữ cỡ test123 a1")return 104;
         return 0;
     }
 }

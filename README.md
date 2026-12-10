@@ -1,9 +1,9 @@
-# VNIKey 1.3.1 - Universal Compatibility Engine
+# VNIKey 1.3.2 - Universal Compatibility Engine
 Long Ngo phát triển. Một bảng mã Unicode NFC, một kiểu gõ VNI, giao diện C# WinForms tiếng Việt, biểu tượng V vàng sáng (#FFFF00) trên nền đỏ máu (#8B0000). Rê chuột lên biểu tượng khay hệ thống để thấy lời nhắn **Yêu tiếng Việt**, ở cả chế độ V và E.
 
 ## Tải VNIKey
 
-Bản 1.3.1 bổ sung chẩn đoán Zalo PC và làm mới focus tức thì; xem [Windows Actions](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml) để tải gói build mới khi thành công. Các liên kết dưới đây là bản 1.1.0 đã kiểm chứng.
+Bản 1.3.2 bổ sung phiên gõ nháp Zalo PC chủ động và cửa sổ soạn VNI; xem [Windows Actions](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml) để tải gói build mới khi thành công. Các liên kết dưới đây là bản 1.1.0 đã kiểm chứng.
 
 [![Windows build](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml/badge.svg)](https://github.com/xulytiengviet/VNIKey/actions/runs/48443723683) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -34,7 +34,7 @@ Mô-đun Windows TSF native đang thử nghiệm, độc lập với bộ gõ po
 - Regression: chu74 -> chữ; co74 -> cỡ; CHU74 -> CHỮ; CO74 -> CỠ.
 - Portable: xác minh phần âm tiết vừa gõ và vùng chọn qua UI Automation TextPattern trước khi sửa trên Chrome/Edge/Firefox. Nếu có đuôi gợi ý đang chọn, tính thêm một lần xóa vùng chọn; dùng mã quét Backspace thực, chặn lặp phím số đã xử lý.
 - Nếu trình duyệt không cung cấp TextPattern, không xác minh được con trỏ hoặc hết thời gian, giữ nguyên phím số thay vì đoán rồi xóa/chèn nhầm. Đây là cơ chế an toàn, không bảo đảm mọi thanh địa chỉ hỗ trợ VNI.
-- UIA chỉ đối chiếu tối đa 32 ký tự của âm tiết đang gõ, không đọc toàn bộ URL, không ghi log, không dùng clipboard. Không bật hai bộ gõ đồng thời.
+- UIA chỉ đối chiếu tối đa 32 ký tự của âm tiết đang gõ, không đọc toàn bộ URL, không ghi log, không tự dùng clipboard. Không bật hai bộ gõ đồng thời.
 - TSF Preview: sửa lỗi liên kết GUID input scope. Cần kiểm tra trên Chrome/Edge/Firefox thực tế trước khi xác nhận hết lỗi.
 
 ## Universal Chat & AI Input (1.2.0)
@@ -44,6 +44,16 @@ Mục tiêu: Zalo PC/Web, Messenger, Telegram, WhatsApp Web, ChatGPT, Gemini, Cl
 Portable hỗ trợ thêm UIA Edit/Document/Custom/Pane khi metadata xác nhận trường có thể sửa, có focus, không phải mật khẩu. Trước khi thay dấu, kiểm tra tối đa 32 ký tự của âm tiết vừa gõ tại caret bằng TextPattern. Vùng chọn không rõ bị bỏ qua; chỉ thanh địa chỉ nhận dạng rõ mới được xử lý đuôi autocomplete. Nếu app không cung cấp TextPattern hoặc metadata đầy đủ, giữ nguyên phím số thay vì xóa nhầm. TSF native là đường nhập liệu ưu tiên cho app có hỗ trợ TSF; không bật đồng thời portable. Không đọc toàn bộ nội dung chat, không ghi log, không tự gửi tin nhắn.
 
 Bản 1.1.2 đã build PASS cả 3 kiến trúc Portable và TSF ([Portable CI](https://github.com/xulytiengviet/VNIKey/actions/runs/48447731488), [TSF CI](https://github.com/xulytiengviet/VNIKey/actions/runs/48447731382)). Bản 1.2.0 đã build PASS cả Portable và TSF trên ba kiến trúc (runs 48452727429 và 48452727373). Chưa xác minh trực tiếp từng nền tảng. Xem [ma trận kiểm thử](tests/chat-matrix.md).
+
+## Zalo PC - 1.3.2
+
+**Ban5 oi7 the61 nao2 roi62 -> Bạn ơi thế nào rồi.**
+
+1. Thoát bộ gõ khác, bật VNIKey V. Click ô nháp Zalo PC, nhấn Ctrl+Alt+Z. Đường gõ thử nghiệm chỉ được bật chủ động khi foreground process tên Zalo; giới hạn HWND/focus/layout, không phụ thuộc TextPattern. Không bật nếu biết là password/readonly. Tự ngắt khi mouse, focus HWND đổi, layout đổi, shortcut, Enter/nav hoặc sau 60 giây không gõ. Focus bên trong cùng HWND có thể không được phát hiện nếu UIA không cung cấp metadata; không dùng ngoài ô nháp hoặc với dữ liệu nhạy cảm. Có nguy cơ lệch caret; không bảo đảm SendInput được Zalo xử lý.
+2. Nếu không được, menu icon V -> Soạn VNI rồi sao chép. Gõ câu VNI thô, kết quả Unicode tức thì, bấm Sao chép kết quả rồi Ctrl+V vào Zalo. Không tự gửi tin nhắn. Clipboard chỉ thay đổi khi người dùng bấm sao chép; không khôi phục nội dung cũ.
+3. Không tự đăng ký IME hoặc cài driver. TSF vẫn tách riêng.
+
+Đây là hai đường khác nhau: trực tiếp thử nghiệm và soạn cục bộ có xác nhận. Chưa kiểm thử trực tiếp trên Zalo PC. Build 1.3.1 đã PASS; build mới chờ CI.
 
 ## Zalo PC - chẩn đoán 1.3.1
 
@@ -67,7 +77,7 @@ Bật VNIKey bằng Chế độ hoặc Ctrl+Alt+V. Chữ cái không bị đổi
 x86/x64: .NET Framework 4.8. ARM64 native: Windows 11, .NET Framework 4.8.1. Bàn phím có ánh xạ VK ASCII tương thích. Không cần Node.js khi chạy. Build với Node 22 và .NET SDK 8, developer pack thích hợp: ./build.ps1 -Arch x64 (hoặc x86, ARM64 trên máy tương ứng). Tệp dist/VNIKey-{arch}.exe và SHA256. CI đã build thành công trên cả 3 kiến trúc theo lần chạy nêu trên.
 
 ## Tương thích
-Native Edit/RichEdit; UI Automation metadata cho các ô Edit có thể sửa và bề mặt tài liệu Word _WwG khi nhà cung cấp UIA báo focus rõ ràng. Mục tiêu Word, Excel (đang sửa ô hoặc thanh công thức), Chrome/Edge/Firefox (ô nhập được UIA nhận dạng), Notepad. Không khẳng định hỗ trợ mọi app, contenteditable, ô Excel chưa vào chế độ chỉnh sửa, terminal, cửa sổ nâng quyền. Tránh ô mật khẩu; UIA không rõ thì bỏ qua. UIA cache ngắn hạn có thể trễ khi chuyển focus, không đảm bảo phát hiện mọi trường nhạy cảm; tắt VNIKey trước khi nhập thông tin nhạy cảm. Không đọc toàn bộ văn bản; chỉ kiểm tra phần âm tiết đang gõ ở trình duyệt, không ghi log, không clipboard, không mạng. SendInput có thể bị chặn hoặc khác hành vi giữa ứng dụng; không phải TSF IME. Cần kiểm tra thực tế trên Word/Excel/browser trước khi phát hành.
+Native Edit/RichEdit; UI Automation metadata cho các ô Edit có thể sửa và bề mặt tài liệu Word _WwG khi nhà cung cấp UIA báo focus rõ ràng. Mục tiêu Word, Excel (đang sửa ô hoặc thanh công thức), Chrome/Edge/Firefox (ô nhập được UIA nhận dạng), Notepad. Không khẳng định hỗ trợ mọi app, contenteditable, ô Excel chưa vào chế độ chỉnh sửa, terminal, cửa sổ nâng quyền. Tránh ô mật khẩu; UIA không rõ thì bỏ qua. UIA cache ngắn hạn có thể trễ khi chuyển focus, không đảm bảo phát hiện mọi trường nhạy cảm; tắt VNIKey trước khi nhập thông tin nhạy cảm. Không đọc toàn bộ văn bản; chỉ kiểm tra phần âm tiết đang gõ ở trình duyệt, không ghi log, không tự dùng clipboard, không mạng. SendInput có thể bị chặn hoặc khác hành vi giữa ứng dụng; không phải TSF IME. Cần kiểm tra thực tế trên Word/Excel/browser trước khi phát hành.
 
 ## Kích thước
 EXE đã đạt 28.5-29 KiB qua CI; mục tiêu RAM <30 MB chưa được đo. Chưa kiểm thử tương thích Office thực tế. TSF đang được thử nghiệm riêng cho tích hợp composition native. Bảng luật TypeScript sinh C# và ICO lúc build; runtime C# dùng fixture chung. Không đóng gói framework.

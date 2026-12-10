@@ -11,7 +11,7 @@ internal sealed class FocusGuard : IDisposable {
     sealed class Snapshot {
         internal IntPtr Focus, Window;
         internal int Epoch, Tick;
-        internal bool Allowed, ValueOnly, AddressBar, BrowserOrUnknown;
+        internal bool Allowed, ValueOnly, AddressBar, BrowserOrUnknown, Blocked;
         internal int[] Id;
         internal string Reason;
     }
@@ -104,6 +104,11 @@ internal sealed class FocusGuard : IDisposable {
         var s=Volatile.Read(ref current);
         return s!=null&&s.Allowed&&s.Focus==focus&&s.Window==window&&s.Epoch==Epoch&&unchecked(Environment.TickCount-s.Tick)<500;
     }
+    // Positive sensitive/readonly evidence always overrides the explicitly armed draft route.
+    internal bool KnownBlocked(IntPtr focus,IntPtr window){
+        var s=Volatile.Read(ref current);
+        return s!=null&&s.Focus==focus&&s.Window==window&&s.Epoch==Epoch&&s.Blocked;
+    }
     internal string Describe(IntPtr focus,IntPtr window){
         var s=Volatile.Read(ref current);
         if(s==null||s.Focus!=focus||s.Window!=window||s.Epoch!=Epoch||unchecked(Environment.TickCount-s.Tick)>=500)return "UIA chưa sẵn sàng hoặc focus thay đổi";
@@ -146,6 +151,8 @@ internal sealed class FocusGuard : IDisposable {
         object enabled=a.GetCurrentPropertyValue(AutomationElement.IsEnabledProperty,true);
         object hasFocus=a.GetCurrentPropertyValue(AutomationElement.HasKeyboardFocusProperty,true);
         bool allowed=false,valueOnly=false,addressBar=false,browserOrUnknown=true;
+        bool blocked=(password is bool pp&&pp)||(enabled is bool ee&&!ee);
+        if(!blocked){try{if(a.TryGetCurrentPattern(ValuePattern.Pattern,out object v)&&((ValuePattern)v).Current.IsReadOnly)blocked=true; if(TextReadOnly(a)==true)blocked=true;}catch{}}
         string reason="UIA: mật khẩu hoặc trạng thái focus/enable không xác minh";
         if(password is bool p&&!p&&enabled is bool en&&en&&hasFocus is bool f&&f){
             allowed=Editable(a);
@@ -159,7 +166,7 @@ internal sealed class FocusGuard : IDisposable {
             }
         }
         if(!stop&&Epoch==e&&GetForegroundWindow()==win)
-            Volatile.Write(ref current,new Snapshot{Focus=g.focus,Window=win,Epoch=e,Tick=Environment.TickCount,Allowed=allowed,ValueOnly=valueOnly,AddressBar=addressBar,BrowserOrUnknown=browserOrUnknown,Id=id,Reason=reason});
+            Volatile.Write(ref current,new Snapshot{Focus=g.focus,Window=win,Epoch=e,Tick=Environment.TickCount,Allowed=allowed,ValueOnly=valueOnly,AddressBar=addressBar,BrowserOrUnknown=browserOrUnknown,Id=id,Reason=reason,Blocked=blocked});
     }
     [StructLayout(LayoutKind.Sequential)] struct Rect{public int l,t,r,b;}
     [StructLayout(LayoutKind.Sequential)] struct GuiInfo{public int size;public uint flags;public IntPtr active,focus,capture,menu,move,caret;public Rect rect;}
