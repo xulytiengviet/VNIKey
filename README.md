@@ -1,9 +1,9 @@
-# VNIKey 1.1.2 - Universal English-Vietnamese
+# VNIKey 1.2.0 - Universal English-Vietnamese
 Long Ngo phát triển. Một bảng mã Unicode NFC, một kiểu gõ VNI, giao diện C# WinForms tiếng Việt, biểu tượng V vàng sáng (#FFFF00) trên nền đỏ máu (#8B0000). Rê chuột lên biểu tượng khay hệ thống để thấy lời nhắn **Yêu tiếng Việt**, ở cả chế độ V và E.
 
 ## Tải VNIKey
 
-Bản 1.1.2 sửa lỗi lặp ký tự khi nhập trên thanh địa chỉ trình duyệt; xem [Windows Actions](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml) để tải gói build mới khi thành công. Các liên kết dưới đây là bản 1.1.0 đã kiểm chứng.
+Bản 1.2.0 mở rộng nhập liệu chat và trình soạn thảo rich text; xem [Windows Actions](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml) để tải gói build mới khi thành công. Các liên kết dưới đây là bản 1.1.0 đã kiểm chứng.
 
 [![Windows build](https://github.com/xulytiengviet/VNIKey/actions/workflows/windows.yml/badge.svg)](https://github.com/xulytiengviet/VNIKey/actions/runs/48443723683) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -36,6 +36,14 @@ Mô-đun Windows TSF native đang thử nghiệm, độc lập với bộ gõ po
 - Nếu trình duyệt không cung cấp TextPattern, không xác minh được con trỏ hoặc hết thời gian, giữ nguyên phím số thay vì đoán rồi xóa/chèn nhầm. Đây là cơ chế an toàn, không bảo đảm mọi thanh địa chỉ hỗ trợ VNI.
 - UIA chỉ đối chiếu tối đa 32 ký tự của âm tiết đang gõ, không đọc toàn bộ URL, không ghi log, không dùng clipboard. Không bật hai bộ gõ đồng thời.
 - TSF Preview: sửa lỗi liên kết GUID input scope. Cần kiểm tra trên Chrome/Edge/Firefox thực tế trước khi xác nhận hết lỗi.
+
+## Universal Chat & AI Input (1.2.0)
+
+Mục tiêu: Zalo PC/Web, Messenger, Telegram, WhatsApp Web, ChatGPT, Gemini, Claude, DeepSeek, Copilot và các trình soạn thảo trực tuyến. Không cần API, extension, quyền truy cập tài khoản hay kết nối mạng của VNIKey.
+
+Portable hỗ trợ thêm UIA Edit/Document/Custom/Pane khi metadata xác nhận trường có thể sửa, có focus, không phải mật khẩu. Trước khi thay dấu, kiểm tra tối đa 32 ký tự của âm tiết vừa gõ tại caret bằng TextPattern. Vùng chọn không rõ bị bỏ qua; chỉ thanh địa chỉ nhận dạng rõ mới được xử lý đuôi autocomplete. Nếu app không cung cấp TextPattern hoặc metadata đầy đủ, giữ nguyên phím số thay vì xóa nhầm. TSF native là đường nhập liệu ưu tiên cho app có hỗ trợ TSF; không bật đồng thời portable. Không đọc toàn bộ nội dung chat, không ghi log, không tự gửi tin nhắn.
+
+Bản 1.1.2 đã build PASS cả 3 kiến trúc Portable và TSF ([Portable CI](https://github.com/xulytiengviet/VNIKey/actions/runs/48447731488), [TSF CI](https://github.com/xulytiengviet/VNIKey/actions/runs/48447731382)). Bản 1.2.0 chờ CI mới. Chưa xác minh trực tiếp từng nền tảng. Xem [ma trận kiểm thử](tests/chat-matrix.md).
 
 ## Anh-Việt
 Bật VNIKey bằng Chế độ hoặc Ctrl+Alt+V. Chữ cái không bị đổi nếu không có phím số VNI. Bộ lọc âm tiết bảo toàn những từ như test123, hello1, Windows11. Khi một số được diễn giải thành dấu, nhấn lại số đó ngay để hoàn tác và nhập số thật (a11 → a1). Đây là heuristic, không phải bộ phân loại ngôn ngữ hoàn hảo. Tắt bằng Ctrl+Alt+V để nhập mã/số nguyên văn. 1-5: thanh; 6-8: dấu chữ; 9: đ; 0: bỏ thanh. tie6ng1 Vie6t5 → tiếng Việt.

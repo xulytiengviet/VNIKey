@@ -11,7 +11,7 @@ internal sealed class Keyboard : IDisposable {
     string word="", previous="";
     char previousDigit; int focusEpoch;
     FocusGuard guard;
-    bool overflow, browser;
+    bool overflow, needsProbe;
     int eatenDigit;
     internal Keyboard(){keyboardProc=OnKey;mouseProc=OnMouse;}
     internal bool Enabled=>keyboard!=IntPtr.Zero;
@@ -33,16 +33,15 @@ internal sealed class Keyboard : IDisposable {
     public void Dispose()=>Stop();
     static bool Down(int vk)=>(GetAsyncKeyState(vk)&0x8000)!=0;
     IntPtr CurrentEdit(){
-        browser=false;
+        needsProbe=false;
         uint thread=GetWindowThreadProcessId(GetForegroundWindow(),IntPtr.Zero);
         if(thread==0||((long)GetKeyboardLayout(thread)&0xffff)!=0x0409)return IntPtr.Zero;
         var g=new GuiInfo{size=Marshal.SizeOf(typeof(GuiInfo))};
         if(!GetGUIThreadInfo(thread,ref g)||g.focus==IntPtr.Zero)return IntPtr.Zero;
         var cls=new StringBuilder(64);GetClassName(g.focus,cls,cls.Capacity);
         string s=cls.ToString();
-        var top=new StringBuilder(64);GetClassName(GetForegroundWindow(),top,top.Capacity);
-        browser=IsBrowserClass(s)||IsBrowserClass(top.ToString());
         if(!s.Equals("Edit",StringComparison.OrdinalIgnoreCase)&&!s.StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase)) {
+            needsProbe=true;
             return guard!=null&&guard.Allows(g.focus,GetForegroundWindow())?g.focus:IntPtr.Zero;
         }
         int style=GetWindowLong(g.focus,-16);if((style&0x20)!=0||(style&0x800)!=0)return IntPtr.Zero;
@@ -50,7 +49,6 @@ internal sealed class Keyboard : IDisposable {
         if(SendMessageTimeout(g.focus,0x00D2,IntPtr.Zero,IntPtr.Zero,2,20,out IntPtr password)==IntPtr.Zero||password!=IntPtr.Zero)return IntPtr.Zero;
         return g.focus;
     }
-    static bool IsBrowserClass(string s)=>s.StartsWith("Chrome_",StringComparison.OrdinalIgnoreCase)||s.StartsWith("Mozilla",StringComparison.OrdinalIgnoreCase);
     // A selected autocomplete tail must be deleted before deleting typed characters.
     internal static int DeleteCount(string before,string after,bool selected){
         int common=0;while(common<before.Length&&common<after.Length&&before[common]==after[common])common++;
@@ -92,8 +90,8 @@ internal sealed class Keyboard : IDisposable {
                 if(next!=null){
                     int common=0;while(common<word.Length&&common<next.Length&&word[common]==next[common])common++;
                     bool selected=false;
-                    if(browser){
-                        // Read-only bounded probe on the UIA worker. Unknown selection => pass digit unchanged.
+                    if(needsProbe){
+                        // Verify rich editor suffix, focus and selection before any synthetic replacement.
                         int verified=guard?.VerifySuffix(now,GetForegroundWindow(),word)??-1;
                         if(verified<0||CurrentEdit()!=now||(guard?.Epoch??0)!=epoch){Reset();return CallNextHookEx(keyboard,n,w,l);}
                         selected=verified==1;

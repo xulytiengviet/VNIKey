@@ -14,3 +14,6 @@ On 64-bit Windows, in-process COM requires matching process architecture. Mixed-
 
 ## Manual acceptance
 Check Word typing/backspace/selection/undo, Excel edit mode and formula bar, Chrome/Edge/Firefox text input/contenteditable, Notepad, focus switching/mouse, English IDs, keyboard shortcuts, password bypass, registration and uninstall. Test native and mixed process bitness. Never publish as stable before passing.
+
+### Chat and AI editors
+The 1.2.0 preview verifies its own composition text before overwriting, consumes paired key-up events and commits composition before passing delimiters to the host. Target applications include TSF-enabled browser contenteditable and desktop chat controls. Build success is not live compatibility. See ../tests/chat-matrix.md.

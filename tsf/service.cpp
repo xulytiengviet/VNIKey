@@ -54,7 +54,7 @@ class Tip final:public ITfTextInputProcessorEx,public ITfKeyEventSink,public ITf
     ULONG refs=1;TfClientId client=TF_CLIENTID_NULL;
     ComPtr<ITfThreadMgr> mgr;ComPtr<ITfKeystrokeMgr> keys;
     ComPtr<ITfComposition> comp;ComPtr<ITfContext> ctx;DWORD cookie=TF_INVALID_COOKIE;
-    vni::State state;bool secure=false;
+    vni::State state;bool secure=false; bool eatenKeys[256]{};
     void forget(){comp.Reset();ctx.Reset();state.clear();}
     HRESULT end(TfEditCookie ec){if(!comp){forget();return S_OK;}auto keep=comp;HRESULT hr=keep->EndComposition(ec);if(SUCCEEDED(hr))forget();return hr;}
     void finish(){if(!comp||!ctx)return;auto c=ctx;try{edit(c.Get(),client,[this](TfEditCookie ec){return end(ec);});}catch(...){}}
@@ -80,6 +80,8 @@ class Tip final:public ITfTextInputProcessorEx,public ITfKeyEventSink,public ITf
             if(ctx.Get()!=c)return S_FALSE;
             ComPtr<ITfRange> range;LONG a=1,b=1;
             if(FAILED(comp->GetRange(&range))||FAILED(range->CompareEnd(ec,sel.Get(),TF_ANCHOR_START,&a))||FAILED(range->CompareEnd(ec,sel.Get(),TF_ANCHOR_END,&b))||a||b){end(ec);return S_FALSE;}
+            wchar_t actual[33]{};ULONG count=0;
+            if(FAILED(range->GetText(ec,0,actual,33,&count))||count!=state.word.size()||state.word.compare(0,state.word.size(),actual,count)!=0){end(ec);return S_FALSE;}
         }
         if(!comp&&(ch==8||(ch>=L'0'&&ch<=L'9')))return S_FALSE;
         auto next=state;bool done=next.step(ch);
@@ -128,7 +130,7 @@ public:
         finish();ComPtr<ITfSource> source;
         if(mgr&&cookie!=TF_INVALID_COOKIE&&SUCCEEDED(mgr.As(&source)))source->UnadviseSink(cookie);
         if(keys)keys->UnadviseKeyEventSink(client);
-        cookie=TF_INVALID_COOKIE;keys.Reset();mgr.Reset();forget();client=TF_CLIENTID_NULL;return S_OK;
+        cookie=TF_INVALID_COOKIE;keys.Reset();mgr.Reset();forget();client=TF_CLIENTID_NULL;for(auto& b:eatenKeys)b=false;return S_OK;
     }
     STDMETHODIMP OnSetFocus(BOOL foreground) override{if(!foreground)finish();return S_OK;}
     STDMETHODIMP OnInitDocumentMgr(ITfDocumentMgr*) override{return S_OK;}
@@ -139,12 +141,13 @@ public:
     STDMETHODIMP OnTestKeyDown(ITfContext* c,WPARAM w,LPARAM,BOOL* eaten) override{
         if(!eaten)return E_POINTER;*eaten=wants(c,character(w));if(!*eaten&&comp)finish();return S_OK;
     }
-    STDMETHODIMP OnKeyDown(ITfContext* c,WPARAM w,LPARAM,BOOL* eaten) override{
-        if(!eaten)return E_POINTER;*eaten=FALSE;auto ch=character(w);if(!wants(c,ch)){finish();return S_OK;}
-        bool used=false;try{edit(c,client,[&](TfEditCookie ec){return change(c,ec,ch,used);});}catch(...){}*eaten=used;return S_OK;
+    STDMETHODIMP OnKeyDown(ITfContext* c,WPARAM w,LPARAM lp,BOOL* eaten) override{
+        if(!eaten)return E_POINTER;*eaten=FALSE;auto ch=character(w);
+        if(w<256&&eatenKeys[w]&&ch>=L'0'&&ch<=L'9'&&(lp&(1L<<30))){*eaten=TRUE;return S_OK;}if(!wants(c,ch)){finish();return S_OK;}
+        bool used=false;try{edit(c,client,[&](TfEditCookie ec){return change(c,ec,ch,used);});}catch(...){}*eaten=used;if(w<256&&used)eatenKeys[w]=true;return S_OK;
     }
-    STDMETHODIMP OnTestKeyUp(ITfContext*,WPARAM,LPARAM,BOOL* e) override{if(!e)return E_POINTER;*e=FALSE;return S_OK;}
-    STDMETHODIMP OnKeyUp(ITfContext*,WPARAM,LPARAM,BOOL* e) override{if(!e)return E_POINTER;*e=FALSE;return S_OK;}
+    STDMETHODIMP OnTestKeyUp(ITfContext*,WPARAM w,LPARAM,BOOL* e) override{if(!e)return E_POINTER;*e=w<256&&eatenKeys[w];return S_OK;}
+    STDMETHODIMP OnKeyUp(ITfContext*,WPARAM w,LPARAM,BOOL* e) override{if(!e)return E_POINTER;*e=w<256&&eatenKeys[w];if(w<256)eatenKeys[w]=false;return S_OK;}
     STDMETHODIMP OnPreservedKey(ITfContext*,REFGUID,BOOL* e) override{if(!e)return E_POINTER;*e=FALSE;return S_OK;}
     STDMETHODIMP OnCompositionTerminated(TfEditCookie,ITfComposition* c) override{if(comp.Get()==c)forget();return S_OK;}
 };

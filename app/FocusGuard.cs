@@ -36,22 +36,56 @@ internal sealed class FocusGuard : IDisposable {
         }
         return p.Result.Task.Result;
     }
+    // A rich editor is accepted only when its provider explicitly reports an editable caret.
+    // No application-name allowlist and no password/unknown-control bypass.
+    internal static bool EditablePolicy(bool safeFocus,bool? valueReadOnly,bool? textReadOnly){
+        return safeFocus && valueReadOnly!=true && textReadOnly!=true &&
+            (valueReadOnly==false || textReadOnly==false);
+    }
+    static bool? TextReadOnly(AutomationElement a){
+        if(!a.TryGetCurrentPattern(TextPattern.Pattern,out object raw))return null;
+        var ranges=((TextPattern)raw).GetSelection();
+        if(ranges==null||ranges.Length!=1)return null;
+        object flag=ranges[0].GetAttributeValue(TextPattern.IsReadOnlyAttribute);
+        return flag is bool b?(bool?)b:null;
+    }
+    static bool Editable(AutomationElement a){
+        object type=a.GetCurrentPropertyValue(AutomationElement.ControlTypeProperty,true);
+        if(!Equals(type,ControlType.Edit)&&!Equals(type,ControlType.Document)&&!Equals(type,ControlType.Custom)&&!Equals(type,ControlType.Pane))return false;
+        bool? value=null;
+        if(a.TryGetCurrentPattern(ValuePattern.Pattern,out object v))value=((ValuePattern)v).Current.IsReadOnly;
+        return EditablePolicy(true,value,TextReadOnly(a));
+    }
+    internal static int SelfTest(){
+        if(!EditablePolicy(true,false,null)||!EditablePolicy(true,null,false)||!EditablePolicy(true,false,false)||
+            EditablePolicy(false,false,false)||EditablePolicy(true,null,null)||EditablePolicy(true,true,false)||
+            EditablePolicy(true,false,true)||EditablePolicy(true,null,true))return 102;
+        return 0;
+    }
     int CheckSuffix(Probe p){
         if(stop||p.Epoch!=Epoch||!Allows(p.Focus,p.Window)||GetForegroundWindow()!=p.Window)return -1;
         var a=AutomationElement.FocusedElement;var snap=Volatile.Read(ref current);
         if(a==null||snap==null||!snap.Id.SequenceEqual(a.GetRuntimeId()))return -1;
         object password=a.GetCurrentPropertyValue(AutomationElement.IsPasswordProperty,true);
         object focus=a.GetCurrentPropertyValue(AutomationElement.HasKeyboardFocusProperty,true);
-        if(!(password is bool pw)||pw||!(focus is bool has)||!has)return -1;
+        if(!(password is bool pw)||pw||!(focus is bool has)||!has||!Editable(a))return -1;
         if(!a.TryGetCurrentPattern(TextPattern.Pattern,out object raw))return -1;
         var ranges=((TextPattern)raw).GetSelection();
         if(ranges==null||ranges.Length!=1)return -1;
         var r=ranges[0];bool selected=r.CompareEndpoints(TextPatternRangeEndpoint.Start,r,TextPatternRangeEndpoint.End)!=0;
+        // Never delete arbitrary user-selected rich text. Only a positively identified address bar may have an autocomplete tail.
+        if(selected&&!IsAddressBar(a))return -1;
         var prefix=r.Clone();
         prefix.MoveEndpointByRange(TextPatternRangeEndpoint.End,r,TextPatternRangeEndpoint.Start);
         if(prefix.MoveEndpointByUnit(TextPatternRangeEndpoint.Start,TextUnit.Character,-p.Word.Length)!=-p.Word.Length)return -1;
         if(!string.Equals(prefix.GetText(p.Word.Length),p.Word,StringComparison.Ordinal))return -1;
         return p.Epoch==Epoch&&GetForegroundWindow()==p.Window?(selected?1:0):-1;
+    }
+    static bool IsAddressBar(AutomationElement a){
+        string id=a.Current.AutomationId??"", cls=a.Current.ClassName??"";
+        return id.Equals("addressEditBox",StringComparison.OrdinalIgnoreCase)||
+            id.Equals("urlbar-input",StringComparison.OrdinalIgnoreCase)||
+            cls.Equals("OmniboxViewViews",StringComparison.OrdinalIgnoreCase);
     }
     int epoch;
     volatile bool stop;
@@ -92,13 +126,7 @@ internal sealed class FocusGuard : IDisposable {
         object hasFocus=a.GetCurrentPropertyValue(AutomationElement.HasKeyboardFocusProperty,true);
         bool allowed=false;
         if(password is bool p&&!p&&enabled is bool en&&en&&hasFocus is bool f&&f){
-            object type=a.GetCurrentPropertyValue(AutomationElement.ControlTypeProperty,true);
-            if(Equals(type,ControlType.Edit)){
-                if(a.TryGetCurrentPattern(ValuePattern.Pattern,out object v))allowed=!((ValuePattern)v).Current.IsReadOnly;
-            }else if(Equals(type,ControlType.Document)){
-                var cls=new StringBuilder(64);GetClassName(g.focus,cls,cls.Capacity);
-                allowed=cls.ToString()=="_WwG"&&a.TryGetCurrentPattern(TextPattern.Pattern,out _);
-            }
+            allowed=Editable(a);
         }
         if(!stop&&Epoch==e&&GetForegroundWindow()==win)
             Volatile.Write(ref current,new Snapshot{Focus=g.focus,Window=win,Epoch=e,Tick=Environment.TickCount,Allowed=allowed,Id=id});
