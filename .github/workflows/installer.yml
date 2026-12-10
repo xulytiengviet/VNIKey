@@ -1,0 +1,62 @@
+name: Windows installer
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'installer/**'
+      - '.github/workflows/installer.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  setup-x64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build and self-test
+        shell: pwsh
+        run: ./build.ps1 -Arch x64
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          & $iscc installer/VNIKey.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+      - name: Verify installation, executable and uninstallation
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path 'dist/setup/VNIKey-3.0.0-preview.1-Setup-x64.exe').Path
+          $target = Join-Path $env:RUNNER_TEMP 'VNIKey-install-test'
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $target + '"') -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
+          if (!(Test-Path "$target/assistant/local_worker.py")) { throw 'Missing worker' }
+          $p = Start-Process "$target/VNIKey.exe" -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installed self-test failed: $($p.ExitCode)" }
+          $p = Start-Process "$target/unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or (Test-Path "$target/VNIKey.exe")) { throw 'Uninstall failed' }
+          (Get-FileHash $setup -Algorithm SHA256).Hash | Set-Content "$setup.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VNIKey-Setup-x64
+          path: dist/setup/
+          if-no-files-found: error
+      - name: Publish preview release
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v3.0.0-preview.1 --repo "${{ github.repository }}" 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Host 'Release already exists; not overwriting assets'; exit 0 }
+          gh release create v3.0.0-preview.1 --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease --title "VNIKey 3.0.0 Preview 1" --notes "Windows x64 installer; VNI core and offline assistant preview. Optional local ASR and translation models must be installed separately. Unsigned preview." dist/setup/VNIKey-3.0.0-preview.1-Setup-x64.exe dist/setup/VNIKey-3.0.0-preview.1-Setup-x64.exe.sha256
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }

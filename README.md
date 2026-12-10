@@ -1,3 +1,5 @@
+> **Bản cài Windows x64:** [GitHub Releases](https://github.com/xulytiengviet/VNIKey/releases) · [Hướng dẫn cài đặt](installer/README.md).
+
 > **VNIKey 3.0 AI Preview** - [Trợ lý ngoại tuyến: tính năng, cài mô hình và giới hạn](assistant/README.md). Lõi VNI bên dưới được giữ nguyên.
 
 # VNIKey 2.0.0 - Universal Native Input Engine (Preview)
