@@ -6,9 +6,9 @@ function fatal(s,reason){if(live!==s)return;cleanup(s);chrome.runtime.sendMessag
 function listen(s){
  if(live!==s)return;
  const SR=globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition;if(!SR)throw Error('Chrome thiếu SpeechRecognition');
- const r=new SR();s.rec=r;r.lang='ja-JP';r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
+ const r=new SR();s.rec=r;r.lang=s.language;r.continuous=true;r.interimResults=true;r.maxAlternatives=1;
  const seen=new Set();
- r.onstart=()=>emit(s,'status',{text:'Đang nghe tiếng Nhật từ tab'});
+ r.onstart=()=>emit(s,'status',{text:'Đang nghe âm thanh tab'});
  r.onresult=e=>{if(live!==s)return;let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const item=e.results[i],ja=item[0]?.transcript?.trim();if(!ja)continue;if(item.isFinal){if(seen.has(i))continue;seen.add(i);s.failures=0;emit(s,'segment',{ja,elapsed:Date.now()-s.started,seq:++s.seq});}else interim+=ja;}emit(s,'interim',{ja:interim});};
  r.onerror=e=>{if(live!==s)return;if(['not-allowed','service-not-allowed','audio-capture','language-not-supported'].includes(e.error)||e.error==='network'&&++s.failures>=4)fatal(s,'ASR: '+e.error);else emit(s,'status',{text:'ASR: '+e.error+'; thử kết nối lại'});};
  r.onend=()=>{if(live===s)s.restart=setTimeout(()=>{try{listen(s);}catch(e){fatal(s,e.message);}},Math.min(5000,350+500*s.failures));};
@@ -16,7 +16,7 @@ function listen(s){
  r.start(s.stream.getAudioTracks()[0]);
 }
 async function start(m){
- if(live)cleanup(live);const s={id:m.id,started:Date.now(),beat:Date.now(),seq:0,failures:0};live=s;
+ if(live)cleanup(live);const s={id:m.id,language:m.language,started:Date.now(),beat:Date.now(),seq:0,failures:0};live=s;
  try{
  s.stream=await navigator.mediaDevices.getUserMedia({audio:{mandatory:{chromeMediaSource:'tab',chromeMediaSourceId:m.streamId}},video:false});
  if(live!==s){s.stream.getTracks().forEach(t=>t.stop());throw Error('Đã hủy');}

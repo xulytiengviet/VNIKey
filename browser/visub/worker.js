@@ -15,13 +15,13 @@ async function stop(id,reason='Đã dừng'){
  chrome.runtime.sendMessage({to:'panel',type:'stopped',id:s.id,reason}).catch(()=>{});
 }
 async function start(m){
- await stop();const tab=await chrome.tabs.get(m.tab);if(!tab.active)throw Error('Hãy chọn tab video trước.');
+ if(!['vi-VN','en-US','ja-JP'].includes(m.language))throw Error('Ngôn ngữ không hợp lệ');await stop();const tab=await chrome.tabs.get(m.tab);if(!tab.active)throw Error('Hãy chọn tab video trước.');
  const s={id:m.id,tab:tab.id};await chrome.storage.session.set({[KEY]:s});
  try{
  const streamId=await chrome.tabCapture.getMediaStreamId({targetTabId:tab.id});
  if(!await has())await chrome.offscreen.createDocument({url:OFF,reasons:['USER_MEDIA'],justification:'Thu âm tab đã chọn và phát lại âm thanh'});
  let layer=false;try{await chrome.scripting.executeScript({target:{tabId:tab.id},files:['overlay.js']});layer=await overlay(s,'init');}catch{}
- const r=await send('start',{id:s.id,streamId});if(!r?.ok)throw Error(r?.error||'Không mở được ASR');
+ const r=await send('start',{id:s.id,streamId,language:m.language});if(!r?.ok)throw Error(r?.error||'Không mở được ASR');
  await chrome.action.setBadgeText({tabId:tab.id,text:'ON'});return {ok:true,layer};
  }catch(e){await stop(s.id,e.message);throw e;}
 }

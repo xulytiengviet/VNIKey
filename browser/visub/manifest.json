@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "VNIKey - ViSub Nhật Việt",
-  "version": "1.1.0",
-  "description": "Phụ đề Nhật Việt từ âm thanh tab đã chọn",
+  "name": "VNIKey - Universal Voice AI",
+  "version": "2.0.0",
+  "description": "Gõ, nói, đọc, dịch và phụ đề Việt Anh Nhật",
   "minimum_chrome_version": "138",
   "permissions": [
     "activeTab",
@@ -13,10 +13,11 @@
     "storage"
   ],
   "optional_host_permissions": [
-    "https://api.mymemory.translated.net/*"
+    "https://api.mymemory.translated.net/*",
+    "https://api.deepseek.com/*"
   ],
   "action": {
-    "default_title": "VNIKey - ViSub Nhật Việt"
+    "default_title": "VNIKey - Voice AI Studio"
   },
   "background": {
     "service_worker": "worker.js"

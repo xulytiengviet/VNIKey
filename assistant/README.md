@@ -1,3 +1,5 @@
+> **Định hướng:** Công việc cá nhân, học tập và nghiên cứu; không hướng đến nhắn tin trên Zalo hoặc mạng xã hội. Long Ngo · MIT. Đây không phải hạn chế giấy phép. [Hướng dẫn](https://xulytiengviet.github.io/VNIKey/).
+
 # VNIKey 3.0.0-preview.1 - Trợ lý ngoại tuyến
 
 Đơn giản như UniKey. Nhưng đã đi học thêm.
@@ -24,3 +26,8 @@ Chạy ./build.ps1 -Arch x64 và các kiến trúc khác trên Windows, self-tes
 
 ## Hướng hoàn thiện
 CVNSS4.0 / Vcorplus / ViPath cho ngữ cảnh và lattice; BoxSpeech-nano hoặc ASR code-switch sau kiểm chứng; TSF giao dịch thay thế có đối chiếu vùng chọn và hoàn tác; gợi ý cạnh caret không lấy focus; overlay chat chỉ theo phiên tự nguyện, chỉ đọc nội dung cần dịch, loại trừ mật khẩu và ứng dụng nhạy cảm; không tự gửi. Telex toàn hệ thống, tự nhận ngôn ngữ, tự học có đồng ý, Ctrl+Alt+P, lọc từ đệm theo ngữ cảnh và hỗ trợ đầy đủ Zalo PC còn chưa thực hiện. Mục tiêu không phải tuyên bố đã tương thích mọi ứng dụng.
+
+## 3.2 - Local live voice and DeepSeek
+F9 now invokes voice-live, using the configured local faster-whisper model and a bounded 4-second audio chunk pipeline. Each recognized chunk is displayed in the assistant result. Model load and CPU inference add latency; chunks are not true streaming and accuracy at boundaries can be lower. Capture stops on F9, after 120 seconds, or on cancellation; overflow reports a failure. Original batch voice remains available as worker command voice. No direct insertion into external apps. DeepSeek dialog is optional and sends only explicitly submitted text; keys remain in memory for the Windows process. Browser settings are independent.
+
+4.0: select Voice language (Vietnamese/English/Japanese) in the assistant toolbar before F9. Use a multilingual Whisper model, not English-only. DeepSeek desktop text dialog provides six translation directions and Vietnamese summary. Local Argos translation remains VI/EN only.

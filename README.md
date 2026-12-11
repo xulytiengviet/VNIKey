@@ -8,7 +8,7 @@
 
 VNIKey phục vụ công việc cá nhân: soạn văn bản, học tập, nghiên cứu, phiên âm, đọc tài liệu, dịch và phụ đề. Không hướng đến người cần bộ gõ để nhắn tin trên Zalo, Messenger, Telegram hoặc các mạng xã hội khác; không tích hợp tự gửi tin nhắn. Đây là định hướng sản phẩm, không phải điều khoản hạn chế quyền theo MIT. Không cam kết tương thích ô chat. Nên sử dụng cửa sổ soạn VNI và trợ lý riêng.
 
-Nhánh main tại thời điểm công bố hướng dẫn: 3.1 preview. Các tính năng 4.0 nằm trong [PR #4](https://github.com/xulytiengviet/VNIKey/pull/4); không coi bản tải cũ có đủ chức năng.
+4.0 preview: mã nguồn thử nghiệm; xem Releases để biết bản cài được công bố. Chưa nghiệm thu thiết bị thật.
 
 ## STT / TTS Việt - Anh - Nhật (4.0 preview)
 
