@@ -4,7 +4,7 @@
  let rec=null,generation=0,busy=false,abort=null,voiceBase='',finals=[];
  function status(text){$('voiceStatus').textContent=text;}
  function preview(){$('voicePreview').value=$('vniMode').checked?VNIKeyCore.convertDraft($('voiceDraft').value):$('voiceDraft').value.normalize('NFC');}
- function controls(){$('micStart').disabled=!!rec||busy;$('micStop').disabled=!rec;$('voicePolish').disabled=!!rec||busy;$('voiceDraft').readOnly=!!rec;$('vniMode').disabled=!!rec;$('voiceLanguage').disabled=!!rec;}
+ function controls(){$('micStart').disabled=!!rec||busy;$('micStop').disabled=!rec;$('voicePolish').disabled=!!rec||busy;$('voiceDraft').readOnly=!!rec||busy;$('vniMode').disabled=!!rec||busy;$('voiceLanguage').disabled=!!rec||busy;}
  $('voiceDraft').oninput=preview;$('vniMode').onchange=preview;
  function stop(){generation++;const r=rec;rec=null;if(r){r.onend=null;try{r.abort();}catch{}}$('voiceInterim').textContent='';controls();}
  $('micStart').onclick=()=>{
@@ -27,7 +27,7 @@
   const input=$('voicePreview').value;busy=true;controls();try{if(!await chrome.permissions.request({origins:['https://api.deepseek.com/*']})){status('Chưa cấp quyền DeepSeek');return;}
   const config=await window.visubDeepSeekConfig();if(!config?.key){status('Nhập và lưu API Key tại mục DeepSeek phía trên.');return;}
   const c=new AbortController();abort=c;const timer=setTimeout(()=>c.abort(),15000);
-  try{status('Đang chỉnh bằng DeepSeek…');const text=await DeepSeek.request({...config,task:'polish',text:input,signal:c.signal});if($('voicePreview').value!==input){status('Bản nháp đã thay đổi, không ghi đè.');return;}$('voiceResult').value=text;status('Đã có gợi ý; xem lại trước khi sao chép.');}catch(e){status('Không chỉnh được: '+e.message);}finally{clearTimeout(timer);abort=null;}
+  try{status('Đang chỉnh bằng DeepSeek…');const text=await DeepSeek.request({...config,task:'polish',text:input,source:$('voiceLanguage').value,target:$('voiceLanguage').value,signal:c.signal});if($('voicePreview').value!==input){status('Bản nháp đã thay đổi, không ghi đè.');return;}$('voiceResult').value=text;status('Đã có gợi ý; xem lại trước khi sao chép.');}catch(e){status('Không chỉnh được: '+e.message);}finally{clearTimeout(timer);abort=null;}
   }catch(e){status('Không chỉnh được: '+e.message);}finally{busy=false;controls();}
  };
  $('voiceCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('voiceResult').value||$('voicePreview').value);status('Đã sao chép');}catch{status('Hãy chọn văn bản và sao chép thủ công.');}};

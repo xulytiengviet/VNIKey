@@ -27,3 +27,5 @@ CVNSS4.0 / Vcorplus / ViPath cho ngữ cảnh và lattice; BoxSpeech-nano hoặc
 
 ## 3.2 - Local live voice and DeepSeek
 F9 now invokes voice-live, using the configured local faster-whisper model and a bounded 4-second audio chunk pipeline. Each recognized chunk is displayed in the assistant result. Model load and CPU inference add latency; chunks are not true streaming and accuracy at boundaries can be lower. Capture stops on F9, after 120 seconds, or on cancellation; overflow reports a failure. Original batch voice remains available as worker command voice. No direct insertion into external apps. DeepSeek dialog is optional and sends only explicitly submitted text; keys remain in memory for the Windows process. Browser settings are independent.
+
+4.0: select Voice language (Vietnamese/English/Japanese) in the assistant toolbar before F9. Use a multilingual Whisper model, not English-only. DeepSeek desktop text dialog provides six translation directions and Vietnamese summary. Local Argos translation remains VI/EN only.

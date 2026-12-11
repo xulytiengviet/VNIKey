@@ -55,6 +55,9 @@ def voice():
     segments, _ = model.transcribe(audio, language="vi", vad_filter=True, beam_size=3)
     print(" ".join(s.text.strip() for s in segments).strip(), end="")
 def voice_live():
+    language = sys.argv[2] if len(sys.argv) > 2 else "vi"
+    if language not in {"vi", "en", "ja"}:
+        raise ValueError("language")
     """Local chunked dictation. stdout emits UTF-8 final chunks, one per line."""
     import queue
     import threading
@@ -110,7 +113,7 @@ def voice_live():
             audio = np.concatenate(chunks).ravel()
             if len(audio) < 1600 or float(np.sqrt(np.mean(audio * audio))) < 0.002:
                 continue
-            segments, _ = model.transcribe(audio, language="vi", vad_filter=True, beam_size=1, condition_on_previous_text=False)
+            segments, _ = model.transcribe(audio, language=language, vad_filter=True, beam_size=1, condition_on_previous_text=False)
             text = " ".join(" ".join(s.text.split()) for s in segments).strip()
             if text:
                 print(text, flush=True)
