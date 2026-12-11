@@ -8,7 +8,7 @@
   if(!models.includes(model)||!prompts[task]||typeof text!=='string'||!text.trim()||text.length>4000)throw Error('Dữ liệu hoặc model không hợp lệ');
   if(!Object.hasOwn(names,source)||!Object.hasOwn(names,target))throw Error('Ngôn ngữ không hợp lệ');
   const instruction=prompts[task]+' Ngôn ngữ nguồn: '+names[source]+'. Ngôn ngữ kết quả: '+names[target]+'.';
-  return {model,thinking:{type:'disabled'},max_tokens:task==='subtitle'?384:2048,stream:false,messages:[{role:'system',content:instruction},{role:'user',content:JSON.stringify({context:task==='subtitle'?context.slice(-3).map(x=>String(x).slice(0,400)):[],text})}]};
+  return {model,thinking:{type:'disabled'},max_tokens:task==='subtitle'?384:task==='translate'?4096:2048,stream:false,messages:[{role:'system',content:instruction},{role:'user',content:JSON.stringify({context:task==='subtitle'?context.slice(-3).map(x=>String(x).slice(0,400)):[],text})}]};
  }
  async function request({key,model,task,text,context,source,target,signal,fetcher=fetch}){
   if(!key||!/^[\x21-\x7e]{8,256}$/.test(key))throw Error('Nhập API Key hợp lệ');
