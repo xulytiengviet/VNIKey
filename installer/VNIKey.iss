@@ -1,4 +1,4 @@
-#define AppVersion "3.0.0-preview.1"
+#define AppVersion "3.1.0-preview.1"
 [Setup]
 AppId={{64BBF701-EE0B-4B86-B78A-6A5C54B05F9D}
 AppName=VNIKey
@@ -11,7 +11,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 OutputDir=..\dist\setup
-OutputBaseFilename=VNIKey-3.0.0-preview.1-Setup-x64
+OutputBaseFilename=VNIKey-3.1.0-preview.1-Setup-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -25,6 +25,7 @@ Source: "..\dist\VNIKey-x64.exe"; DestDir: "{app}"; DestName: "VNIKey.exe"; Flag
 Source: "..\assistant\local_worker.py"; DestDir: "{app}\assistant"; Flags: ignoreversion
 Source: "..\assistant\README.md"; DestDir: "{app}\assistant"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\\browser\\visub\\*"; DestDir: "{app}\\browser\\visub"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "tests\\*"
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Icons]
