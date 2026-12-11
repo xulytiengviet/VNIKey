@@ -1,3 +1,5 @@
+> **VNIKey 4.0 Preview** - Universal Voice AI Studio, VI/EN/JA, six directions, live tab captions, file ASR, OCR, TTS and notes. [Studio guide](browser/visub/README.md).
+
 > **VNIKey 3.2 Preview** - DeepSeek Flash / Pro tùy chọn, phụ đề Nhật–Việt theo ngữ cảnh, nhận giọng nói tiếng Việt trực tiếp trên Chrome và trợ lý soạn VNI. [Cấu hình và giới hạn](browser/visub/README.md).
 
 > **VNIKey 3.1 - ViSub JP–VI (Preview):** [Phụ đề video Nhật–Việt trên Chrome, mở từ khay Windows](browser/visub/README.md). Nhường toàn bộ layout Nhật trong đường hook VNI; không thay đổi TSF. Cần kiểm thử Chrome/Windows thực tế.

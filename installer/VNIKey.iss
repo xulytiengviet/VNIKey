@@ -1,4 +1,4 @@
-#define AppVersion "3.2.0-preview.1"
+#define AppVersion "4.0.0-preview.1"
 [Setup]
 AppId={{64BBF701-EE0B-4B86-B78A-6A5C54B05F9D}
 AppName=VNIKey
@@ -11,7 +11,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 OutputDir=..\dist\setup
-OutputBaseFilename=VNIKey-3.2.0-preview.1-Setup-x64
+OutputBaseFilename=VNIKey-4.0.0-preview.1-Setup-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

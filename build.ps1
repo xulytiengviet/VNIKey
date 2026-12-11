@@ -15,7 +15,7 @@ New-Item -ItemType Directory -Force dist, dist/assistant | Out-Null
 New-Item -ItemType Directory -Force dist/browser/visub | Out-Null
 Copy-Item browser/visub/* dist/browser/visub -Recurse -Force
 if ((Get-FileHash browser/engine.js).Hash -ne (Get-FileHash browser/visub/vni-engine.js).Hash) { throw 'VNI browser core drift' }
-node --test browser/visub/tests/core.test.cjs browser/visub/tests/deepseek.test.cjs
+node --test browser/visub/tests/core.test.cjs browser/visub/tests/deepseek.test.cjs browser/visub/tests/studio.test.cjs
 if ($LASTEXITCODE -ne 0) { throw "ViSub tests failed" }
 Get-ChildItem browser/visub/*.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { throw "ViSub syntax failed" } }
 Copy-Item assistant/local_worker.py dist/assistant/local_worker.py -Force
