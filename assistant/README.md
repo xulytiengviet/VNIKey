@@ -1,3 +1,5 @@
+> **Định hướng:** Công việc cá nhân, học tập và nghiên cứu; không hướng đến nhắn tin trên Zalo hoặc mạng xã hội. Long Ngo · MIT. Đây không phải hạn chế giấy phép. [Hướng dẫn](https://xulytiengviet.github.io/VNIKey/).
+
 # VNIKey 3.0.0-preview.1 - Trợ lý ngoại tuyến
 
 Đơn giản như UniKey. Nhưng đã đi học thêm.

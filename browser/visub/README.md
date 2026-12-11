@@ -1,3 +1,5 @@
+> **Định hướng:** Công việc cá nhân, học tập và nghiên cứu; không hướng đến nhắn tin trên Zalo hoặc mạng xã hội. Long Ngo · MIT. Đây không phải hạn chế giấy phép. [Hướng dẫn](https://xulytiengviet.github.io/VNIKey/).
+
 # VNIKey - ViSub JP–VI 1.1 preview
 Adapted architecture from user-supplied ViSub-JP-VI v1.0.2 (MIT, Long Ngo). VnKey v0.1.0 release is a binary-only reference for tray and Japanese-layout coexistence; no binary or proprietary implementation included.
  
