@@ -48,8 +48,8 @@ internal sealed class AssistantPanel : Form {
         var settings=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(12),AutoScroll=true};
         settings.Controls.Add(new Label{Text="Từ giữ nguyên (chỉ lưu khi bạn bấm Lưu, mỗi dòng một từ)",AutoSize=true});
         personal.Multiline=true;personal.Width=400;personal.Height=140;personal.ScrollBars=ScrollBars.Vertical;settings.Controls.Add(personal);
-        settings.Controls.Add(Button("Lưu từ quen dùng",()=>SaveWords()));settings.Controls.Add(Button("Xóa từ điển cá nhân",()=>ClearWords()));
-        settings.Controls.Add(new Label{Text="Dịch / ASR: cần Python và mô hình cục bộ đã cài.\r\nKhông ghi âm nền; không gửi văn bản lên mạng từ VNIKey.\r\nKhông lưu lịch sử bản nháp hoặc bản dịch.\r\nSao chép kết quả sẽ đưa văn bản vào Clipboard Windows.",AutoSize=true});
+        settings.Controls.Add(Button("Lưu từ quen dùng",()=>SaveWords()));settings.Controls.Add(Button("Xóa từ điển cá nhân",()=>ClearWords()));settings.Controls.Add(Button("DeepSeek - chỉnh bản nháp",()=>{if(!paused&&job==null)using(var dialog=new DeepSeekDialog(draft.Text))dialog.ShowDialog(this);}));
+        settings.Controls.Add(new Label{Text="Dịch / ASR: cần Python và mô hình cục bộ đã cài.\r\nKhông ghi âm nền; chế độ cục bộ không gửi văn bản lên mạng.\r\nDeepSeek chỉ gửi khi bạn chủ động yêu cầu.\r\nKhông lưu lịch sử bản nháp hoặc bản dịch.\r\nSao chép kết quả sẽ đưa văn bản vào Clipboard Windows.",AutoSize=true});
         prefs.Controls.Add(settings);
         try{if(File.Exists(dictionary)){var f=new FileInfo(dictionary);if(f.Length<=65536){personal.Text=File.ReadAllText(dictionary,Encoding.UTF8);LoadWords();}}}catch{}
         draft.TextChanged+=(s,e)=>{suggestion.Text=paused?"":AssistantCore.Suggest(draft.Text);if(job==null)Preview();};
