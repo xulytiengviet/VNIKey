@@ -24,10 +24,11 @@
  window.visubMicActive=()=>!!rec;
  $('voicePolish').onclick=async()=>{
   if(rec||busy||!$('voicePreview').value.trim())return;
-  const input=$('voicePreview').value;if(!await chrome.permissions.request({origins:['https://api.deepseek.com/*']})){status('Chưa cấp quyền DeepSeek');return;}
+  const input=$('voicePreview').value;busy=true;controls();try{if(!await chrome.permissions.request({origins:['https://api.deepseek.com/*']})){status('Chưa cấp quyền DeepSeek');return;}
   const config=await window.visubDeepSeekConfig();if(!config?.key){status('Nhập và lưu API Key tại mục DeepSeek phía trên.');return;}
-  busy=true;controls();const c=new AbortController();abort=c;const timer=setTimeout(()=>c.abort(),15000);
-  try{status('Đang chỉnh bằng DeepSeek…');const text=await DeepSeek.request({...config,task:'polish',text:input,signal:c.signal});if($('voicePreview').value!==input){status('Bản nháp đã thay đổi, không ghi đè.');return;}$('voiceResult').value=text;status('Đã có gợi ý; xem lại trước khi sao chép.');}catch(e){status('Không chỉnh được: '+e.message);}finally{clearTimeout(timer);abort=null;busy=false;controls();}
+  const c=new AbortController();abort=c;const timer=setTimeout(()=>c.abort(),15000);
+  try{status('Đang chỉnh bằng DeepSeek…');const text=await DeepSeek.request({...config,task:'polish',text:input,signal:c.signal});if($('voicePreview').value!==input){status('Bản nháp đã thay đổi, không ghi đè.');return;}$('voiceResult').value=text;status('Đã có gợi ý; xem lại trước khi sao chép.');}catch(e){status('Không chỉnh được: '+e.message);}finally{clearTimeout(timer);abort=null;}
+  }catch(e){status('Không chỉnh được: '+e.message);}finally{busy=false;controls();}
  };
  $('voiceCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('voiceResult').value||$('voicePreview').value);status('Đã sao chép');}catch{status('Hãy chọn văn bản và sao chép thủ công.');}};
  $('voiceUse').onclick=()=>{if(!rec&&!busy&&$('voiceResult').value){$('voiceDraft').value=$('voiceResult').value;$('vniMode').checked=false;$('voiceResult').value='';preview();}};

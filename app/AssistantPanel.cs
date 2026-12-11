@@ -75,7 +75,7 @@ internal sealed class AssistantPanel : Form {
     internal async void VoiceToggle(){
         if(paused||shutdown)return;
         if(recording){if(stopping)return;stopping=true;voice.Text="Đang nhận dạng";status.Text="Đang nhận dạng trên máy";try{job.StandardInput.WriteLine("stop");job.StandardInput.Close();}catch{Cancel();status.Text="Không dừng được ghi âm";}return;}
-        if(job!=null)return;ShowPanel();await Run("voice",null,true);
+        if(job!=null)return;ShowPanel();await Run("voice-live",null,true);
     }
     async Task Run(string operation,string source,bool mic){
         int token=++generation;Process p=null;
@@ -86,8 +86,9 @@ internal sealed class AssistantPanel : Form {
             var info=new ProcessStartInfo(python,"-I \""+script+"\" "+operation){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8,WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory};
             // -I ignores PYTHON* environment settings; worker sets stdout encoding itself.
             p=new Process{StartInfo=info};if(!p.Start())throw new InvalidOperationException();
-            job=p;recording=mic;stopping=false;voice.Text=mic?"F9 - Dừng":"F9 - Ghi âm";status.Text=mic?"Đang ghi âm (tối đa 120 giây)":"Đang dịch cục bộ";
-            var stdout=p.StandardOutput.ReadToEndAsync();var stderr=p.StandardError.ReadToEndAsync();
+            job=p;recording=mic;stopping=false;voice.Text=mic?"F9 - Dừng":"F9 - Ghi âm";status.Text=mic?"Đang chuẩn bị ASR / ghi âm (tối đa 120 giây)":"Đang dịch cục bộ";
+            if(mic)result.Clear();
+            var stdout=operation=="voice-live"?ReadVoiceChunks(p,token):p.StandardOutput.ReadToEndAsync();var stderr=p.StandardError.ReadToEndAsync();
             if(!mic){
                 byte[] payload=Encoding.UTF8.GetBytes(source);
                 await p.StandardInput.BaseStream.WriteAsync(payload,0,payload.Length);p.StandardInput.Close();
@@ -99,8 +100,20 @@ internal sealed class AssistantPanel : Form {
             if(p.ExitCode!=0||string.IsNullOrWhiteSpace(output)||output.Length>16000)throw new InvalidOperationException();
             result.Text=mic?AssistantCore.Clean(output,formal.Checked,keep):output;
             status.Text=mic?"Đã nhận dạng - xem lại trước khi dùng":"Đã dịch - xem lại trước khi dùng";
-        }catch{if(token==generation&&!shutdown)status.Text="Chưa có kết quả: kiểm tra Python, mô hình, micro hoặc giới hạn thời gian.";}
+        }catch{if(token==generation&&!shutdown)status.Text="Phiên ASR/dịch lỗi hoặc quá giới hạn; nếu có kết quả từng đoạn, hãy kiểm tra lại.";}
         finally{if(p!=null){try{if(!p.HasExited)p.Kill();}catch{}p.Dispose();}if(token==generation){job=null;recording=stopping=false;if(!shutdown)voice.Text="F9 - Ghi âm";}}
+    }
+    async Task<string> ReadVoiceChunks(Process process,int token){
+        var all=new StringBuilder();string line;
+        while((line=await process.StandardOutput.ReadLineAsync())!=null){
+            if(token!=generation||shutdown)return "";
+            line=line.Trim();if(line.Length==0)continue;
+            if(all.Length+line.Length+1>16000){try{process.Kill();}catch{}throw new InvalidOperationException("Voice limit");}
+            if(all.Length>0)all.Append(' ');all.Append(line);
+            result.Text=AssistantCore.Clean(all.ToString(),formal.Checked,keep);
+            if(!stopping)status.Text="Đang nhận dạng - kết quả từng đoạn";
+        }
+        return all.ToString();
     }
     internal async void TranslateSelection(){
         if(paused||job!=null||shutdown)return;

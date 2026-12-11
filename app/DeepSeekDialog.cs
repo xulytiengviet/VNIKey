@@ -46,7 +46,7 @@ internal sealed class DeepSeekDialog : Form {
                     string raw=await response.Content.ReadAsStringAsync();
                     var parsed=json.DeserializeObject(raw) as System.Collections.Generic.Dictionary<string,object>;
                     var choices=parsed["choices"] as object[];var choice=choices[0] as System.Collections.Generic.Dictionary<string,object>;
-                    if(Convert.ToString(choice["finish_reason"])=="length")throw new InvalidOperationException();
+                    if(Convert.ToString(choice["finish_reason"])=="length"||Convert.ToString(choice["finish_reason"])=="content_filter")throw new InvalidOperationException();
                     var msg=choice["message"] as System.Collections.Generic.Dictionary<string,object>;string text=Convert.ToString(msg["content"]).Trim();
                     if(string.IsNullOrEmpty(text)||text.Length>16000)throw new InvalidOperationException();
                     if(IsDisposed||Disposing)return;if(!probe)output.Text=text.Normalize(NormalizationForm.FormC);status.Text=probe?"API kết nối thành công":"Đã chỉnh - xem lại trước khi sao chép";
