@@ -1,0 +1,8 @@
+# VNIKey - ViSub JP–VI 1.1 preview
+Adapted architecture from user-supplied ViSub-JP-VI v1.0.2 (MIT, Long Ngo). VnKey v0.1.0 release is a binary-only reference for tray and Japanese-layout coexistence; no binary or proprietary implementation included.
+ 
+1. Chrome 138+ (actual support depends on SpeechRecognition.start(audioTrack) and browser build). Open chrome://extensions, enable Developer mode, Load unpacked, select this folder. Pin the extension. Open a Japanese video, click extension icon, select translator, prepare/test, start. Stop or close panel to release capture. Overlay can be blocked on restricted pages, fullscreen video elements or protected media; use side panel.
+2. Chrome Translator may require a model download, sufficient hardware and a supported language pair. MyMemory is optional and sends Japanese text to a third party; has rate limits. ASR may use Chrome remote speech service. No automatic microphone fallback or background recording. Not certified offline.
+3. Export SRT/VTT/TXT; timing is approximate session-relative, not media timestamps. Latest subtitles appear in overlay; history retains up to 2000 cues. Queue max 8; skipped translations clearly labeled. For seek/pause timing, restart session.
+4. Windows tray opens install folder and Chrome extensions instructions; Chrome requires user action for installing extension and starting tab audio. Not a desktop-wide audio capture or overlay.
+5. Tests: node --test browser/visub/tests/core.test.cjs. Manual acceptance: Japanese video, audio still audible, native/online translation test, tab close/navigation, panel close, restricted page, fullscreen, export and Japanese keyboard regression. No Windows or live Chrome acceptance claimed.

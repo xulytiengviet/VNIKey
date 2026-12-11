@@ -26,7 +26,7 @@ internal sealed class MainForm : Form {
     AssistantPanel assistant;
     AssistantPanel Assistant=>assistant??(assistant=new AssistantPanel());
     public MainForm(){
-        Text="VNIKey 3.0.0 - AI Preview";Icon=logo;Font=new Font("Segoe UI",9F);
+        Text="VNIKey 3.1.0 - AI Preview";Icon=logo;Font=new Font("Segoe UI",9F);
         AutoScaleMode=AutoScaleMode.Dpi;ClientSize=new Size(448,310);
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
         var control=new GroupBox{Text="Điều khiển",Location=new Point(10,8),Size=new Size(330,104)};
@@ -55,6 +55,7 @@ internal sealed class MainForm : Form {
         };
         menu.Items.Add(compatibility);
         menu.Items.Add("Gõ riêng Zalo PC (thử nghiệm)",null,(s,e)=>MessageBox.Show("Bật chế độ V, đặt con trỏ trong ô tin nhắn nháp Zalo PC, sau đó nhấn Ctrl + Alt + Z. Chỉ dùng ở ô nháp, không dùng mật khẩu hoặc dữ liệu nhạy cảm. Phiên tự ngắt khi đổi focus, click, phím tắt, Enter hoặc 60 giây không gõ. Có thể sửa nhầm nếu Zalo tự đổi con trỏ. Nhấn Ctrl + Alt + Z lần nữa để tắt; nếu lỗi, dùng Soạn VNI rồi sao chép.","VNIKey - Zalo PC"));
+        menu.Items.Add("ViSub - Phụ đề Nhật Việt",null,(s,e)=>OpenViSub());
         menu.Items.Add("Trợ lý AI ngoại tuyến",null,(s,e)=>Assistant.ShowPanel());
         menu.Items.Add("Tạm dừng / tiếp tục AI",null,(s,e)=>Assistant.TogglePause());
         menu.Items.Add("Soạn VNI rồi sao chép",null,(s,e)=>ShowComposer());
@@ -97,6 +98,14 @@ internal sealed class MainForm : Form {
                 dialog.ShowDialog();
             }finally{if(was)engine.Start();RefreshMode();}
         }
+    }
+    void OpenViSub(){
+        var folder=System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"browser","visub");
+        if(!System.IO.File.Exists(System.IO.Path.Combine(folder,"manifest.json"))){MessageBox.Show("Chưa tìm thấy gói ViSub. Tải từ repository VNIKey/browser/visub hoặc cài bản có ViSub.","VNIKey");return;}
+        try{
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(folder){UseShellExecute=true});
+            MessageBox.Show("Trong Chrome, mở chrome://extensions, bật Chế độ nhà phát triển, chọn Tải tiện ích đã giải nén và chọn thư mục vừa mở. Ghim ViSub, mở video Nhật, bấm biểu tượng ViSub rồi Bắt đầu. Không cần bật lại mỗi lần cài đặt.","VNIKey - ViSub");
+        }catch(Exception ex){MessageBox.Show(ex.Message,"VNIKey - ViSub");}
     }
     void ShowPanel(){Show();WindowState=FormWindowState.Normal;Activate();}
     void Exit(){exiting=true;Close();}

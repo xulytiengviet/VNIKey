@@ -32,7 +32,7 @@ internal sealed class Keyboard : IDisposable {
             if(SendMessageTimeout(g.focus,0x00D2,IntPtr.Zero,IntPtr.Zero,2,20,out IntPtr password)==IntPtr.Zero||password!=IntPtr.Zero)return false;
         }
         draftWindow=win;draftFocus=g.focus;draftThread=tid;draftLayout=GetKeyboardLayout(tid);draftTick=Environment.TickCount;
-        if(draftLayout==IntPtr.Zero){EndDraft();return false;}layout=draftLayout;focus=g.focus;
+        if(draftLayout==IntPtr.Zero||IsJapaneseLayout(draftLayout)){EndDraft();return false;}layout=draftLayout;focus=g.focus;
         LastStatus="Zalo PC - phiên gõ thử nghiệm đã bật";return true;
     }
     bool DraftMatches(IntPtr win,IntPtr hwnd,uint tid,IntPtr hkl){
@@ -73,6 +73,8 @@ internal sealed class Keyboard : IDisposable {
         IntPtr activeLayout=GetKeyboardLayout(thread);
         if(activeLayout!=layout){Reset();layout=activeLayout;}
         if(activeLayout==IntPtr.Zero){focusReason="Không lấy được layout bàn phím";return IntPtr.Zero;}
+        // Conservatively bypass the entire Japanese keyboard layout, even in Latin mode.
+        if(IsJapaneseLayout(activeLayout)){if(DraftActive)EndDraft();Reset();focusReason="Layout Nhật - nhường IME";return IntPtr.Zero;}
         var g=new GuiInfo{size=Marshal.SizeOf(typeof(GuiInfo))};
         if(!GetGUIThreadInfo(thread,ref g)||g.focus==IntPtr.Zero){if(DraftActive)EndDraft();focusReason="Windows không cung cấp HWND focus";return IntPtr.Zero;}
         var cls=new StringBuilder(64);GetClassName(g.focus,cls,cls.Capacity);
@@ -90,6 +92,7 @@ internal sealed class Keyboard : IDisposable {
         focusReason="Win32: vùng Edit/RichEdit";return g.focus;
     }
     // Only layouts whose actual VK mapping matches ASCII are supported by this hook.
+    internal static bool IsJapaneseLayout(IntPtr hkl)=> (hkl.ToInt64()&0x3ff)==0x11;
     static bool MatchesAscii(int vk,IntPtr hkl){
         uint mapped=MapVirtualKeyEx((uint)vk,2,hkl);
         return mapped==(uint)vk;
@@ -105,6 +108,7 @@ internal sealed class Keyboard : IDisposable {
     internal static int SelfTest(){
         if(DeleteCount("chu","chư",false)!=1||DeleteCount("chu","chư",true)!=2||DeleteCount("chư","chữ",true)!=2||DeleteCount("co","cơ",false)!=1||DeleteCount("cơ","cỡ",true)!=2)return 101;
         if(!PermitFallback(true,FocusGuard.NoTextPattern,true,false)||PermitFallback(false,FocusGuard.NoTextPattern,true,false)||PermitFallback(true,FocusGuard.Unverified,true,false)||PermitFallback(true,FocusGuard.TimedOut,true,false)||PermitFallback(true,FocusGuard.NoTextPattern,false,false)||PermitFallback(true,FocusGuard.NoTextPattern,true,true))return 103;
+        if(!IsJapaneseLayout(new IntPtr(0x0411))||IsJapaneseLayout(new IntPtr(0x0409))||IsJapaneseLayout(new IntPtr(0x042a)))return 104;
         return 0;
     }
     // Returns true if the physical key must be consumed (including partial delivery).

@@ -1,0 +1,34 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const send=(type,data={})=>chrome.runtime.sendMessage({to:'worker',type,...data});
+let id=null,beat=null,rows=[],translator=null,ready=null,preparing=false,controller=null,work=null,pending=[],latest=null;
+function status(s){$('status').textContent=s;}
+function trans(s){$('translation').textContent=s;}
+function controls(){$('start').disabled=!!id||preparing||ready!==$('provider').value;$('stop').disabled=!id;$('prepare').disabled=!!id||preparing;$('provider').disabled=!!id||preparing;}
+async function bounded(fn,ms){const c=new AbortController();controller=c;let t;try{return await Promise.race([Promise.resolve().then(()=>fn(c.signal)),new Promise((_,reject)=>{t=setTimeout(()=>{c.abort();reject(Error('Quá thời gian chờ'));},ms);})]);}finally{clearTimeout(t);if(controller===c)controller=null;}}
+async function translate(ja,mode){if(mode==='none')return '';return bounded(async signal=>{if(mode==='native')return translator.translate(ja,{signal});const result=[];for(const q of Core.split(ja)){const u=new URL('https://api.mymemory.translated.net/get');u.searchParams.set('q',q);u.searchParams.set('langpair','ja|vi');const r=await fetch(u,{signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(Number(j.responseStatus)!==200||j.quotaFinished||!j.responseData?.translatedText)throw Error('MyMemory: '+(j.responseDetails||'Không có bản dịch'));result.push(j.responseData.translatedText);}return result.join(' ');},15000);}
+$('provider').onchange=()=>{ready=null;translator?.destroy?.();translator=null;trans('Bấm Chuẩn bị / thử dịch');controls();};
+$('prepare').onclick=async()=>{if(preparing||id)return;preparing=true;ready=null;controls();const mode=$('provider').value;let timer,prep;
+ try{
+ if(mode==='native'){if(!globalThis.Translator)throw Error('Chrome không có Translator API. Chọn MyMemory hoặc chỉ tiếng Nhật.');
+ translator?.destroy?.();translator=null;prep=new AbortController();const promise=Translator.create({sourceLanguage:'ja',targetLanguage:'vi',signal:prep.signal,monitor(m){m.addEventListener('downloadprogress',e=>trans('Đang tải: '+Math.round(e.loaded*100)+'%'));}});promise.then(t=>{if(prep.signal.aborted)t.destroy?.();},()=>{});
+ translator=await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>{prep.abort();reject(Error('Tải bộ dịch quá 60 giây'));},60000);})]);}
+ else if(mode==='online'){if(!await chrome.permissions.request({origins:['https://api.mymemory.translated.net/*']}))throw Error('Chưa cấp quyền gửi văn bản Nhật đến MyMemory');}
+ if(mode!=='none'){const vi=await translate('こんにちは',mode);if(!vi?.trim())throw Error('Bản dịch thử trống');trans('Thử dịch: こんにちは → '+vi);}else trans('Chỉ nhận dạng tiếng Nhật');
+ ready=mode;
+ }catch(e){trans('Chưa sẵn sàng: '+e.message);}finally{clearTimeout(timer);preparing=false;controls();}
+};
+function reset(reason){id=null;clearInterval(beat);beat=null;controller?.abort();pending=[];latest=null;work=null;$('level').value=0;$('interim').textContent='';status(reason);controls();}
+$('start').onclick=async()=>{if(id||ready!==$('provider').value)return;const token=crypto.randomUUID();id=token;rows=[];pending=[];latest=null;$('history').replaceChildren();controls();status('Đang kết nối tab…');
+ try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(id!==token)return;const r=await send('start',{id:token,tab:tab.id});if(id!==token){send('stop',{id:token}).catch(()=>{});return;}if(!r?.ok)throw Error(r?.error||'Không thể bắt đầu');status(r.layer?'Đã kết nối tab':'Trang chặn lớp phủ; xem tại bảng bên');beat=setInterval(async()=>{try{if(!(await send('beat',{id:token}))?.ok&&id===token)reset('Phiên kết thúc');}catch{if(id===token)reset('Mất kết nối');}},10000);}catch(e){if(id===token){send('stop',{id:token}).catch(()=>{});reset('Lỗi: '+e.message);}}};
+$('stop').onclick=()=>{const token=id;reset('Đã dừng');if(token)send('stop',{id:token}).catch(()=>{});};
+function caption(row){if(!id||latest!==row)return;$('ja').textContent=row.ja;$('vi').textContent=row.vi||($('provider').value==='none'?'Chỉ nhận dạng tiếng Nhật':'Đang chờ dịch…');send('caption',{id,ja:row.ja,vi:row.vi,bilingual:$('bilingual').checked||$('provider').value==='none'}).catch(()=>{});}
+async function drain(token){if(work===token)return;work=token;try{while(id===token&&pending.length){const {row,label}=pending.shift();try{const vi=await translate(row.ja,$('provider').value);if(id!==token)break;row.vi=vi.trim();label.textContent=row.vi||'Chỉ tiếng Nhật';caption(row);}catch(e){if(id!==token)break;label.textContent='Chưa dịch: '+e.message;trans(label.textContent);if(latest===row)$('vi').textContent=label.textContent;}}}finally{if(work===token)work=null;}}
+chrome.runtime.onMessage.addListener((m,s)=>{if(m?.to!=='panel'||s.id!==chrome.runtime.id||s.tab||!id||m.id!==id)return;
+ if(m.type==='stopped')reset(m.reason);if(m.type==='status')status(m.text);if(m.type==='interim')$('interim').textContent=m.ja;if(m.type==='audio')$('level').value=Math.min(1,m.level*5);
+ if(m.type==='segment'){const row=Core.cue(rows,m);rows.push(row);latest=row;const entry=document.createElement('p'),label=document.createElement('span');entry.append(document.createTextNode(row.ja+' — '),label);label.textContent='Đang chờ dịch';$('history').prepend(entry);if(rows.length>2000){rows.shift();$('history').lastElementChild?.remove();}caption(row);if(pending.length>=8){const old=pending.shift();old.label.textContent='Bỏ qua do hàng đợi quá tải';}pending.push({row,label});drain(id);}
+});
+$('bilingual').onchange=()=>{if(latest)caption(latest);};
+for(const format of ['srt','vtt','txt'])$(format).onclick=()=>{const text=Core.exportText(rows,format,$('bilingual').checked||$('provider').value==='none');if(!rows.some(r=>r.vi||$('bilingual').checked&&r.ja||$('provider').value==='none'&&r.ja)){status('Chưa có phụ đề để xuất');return;}const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='VNIKey-ViSub.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);};
+window.addEventListener('pagehide',()=>{if(id)send('stop',{id,reason:'Đã đóng bảng điều khiển'}).catch(()=>{});});
+controls();

@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'installer/**'
+      - 'browser/visub/**'
+      - 'app/**'
+      - 'build.ps1'
       - '.github/workflows/installer.yml'
   workflow_dispatch:
 permissions:
@@ -35,11 +38,12 @@ jobs:
       - name: Verify installation, executable and uninstallation
         shell: pwsh
         run: |
-          $setup = (Resolve-Path 'dist/setup/VNIKey-3.0.0-preview.1-Setup-x64.exe').Path
+          $setup = (Resolve-Path 'dist/setup/VNIKey-3.1.0-preview.1-Setup-x64.exe').Path
           $target = Join-Path $env:RUNNER_TEMP 'VNIKey-install-test'
           $p = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $target + '"') -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
           if (!(Test-Path "$target/assistant/local_worker.py")) { throw 'Missing worker' }
+          if (!(Test-Path "$target/browser/visub/manifest.json")) { throw 'Missing ViSub extension' }
           $p = Start-Process "$target/VNIKey.exe" -ArgumentList '--self-test' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Installed self-test failed: $($p.ExitCode)" }
           $p = Start-Process "$target/unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
@@ -56,7 +60,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v3.0.0-preview.1 --repo "${{ github.repository }}" 2>$null
+          gh release view v3.1.0-preview.1 --repo "${{ github.repository }}" 2>$null
           if ($LASTEXITCODE -eq 0) { Write-Host 'Release already exists; not overwriting assets'; exit 0 }
-          gh release create v3.0.0-preview.1 --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease --title "VNIKey 3.0.0 Preview 1" --notes "Windows x64 installer; VNI core and offline assistant preview. Optional local ASR and translation models must be installed separately. Unsigned preview." dist/setup/VNIKey-3.0.0-preview.1-Setup-x64.exe dist/setup/VNIKey-3.0.0-preview.1-Setup-x64.exe.sha256
+          gh release create v3.1.0-preview.1 --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease --title "VNIKey 3.1.0 Preview 1" --notes "Windows x64 installer; VNI core, offline assistant and ViSub browser extension preview. Optional local ASR and translation models must be installed separately. Unsigned preview." dist/setup/VNIKey-3.1.0-preview.1-Setup-x64.exe dist/setup/VNIKey-3.1.0-preview.1-Setup-x64.exe.sha256
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }

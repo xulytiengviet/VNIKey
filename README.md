@@ -1,3 +1,5 @@
+> **VNIKey 3.1 - ViSub JP–VI (Preview):** [Phụ đề video Nhật–Việt trên Chrome, mở từ khay Windows](browser/visub/README.md). Nhường toàn bộ layout Nhật trong đường hook VNI; không thay đổi TSF. Cần kiểm thử Chrome/Windows thực tế.
+
 > **Bản cài Windows x64:** [GitHub Releases](https://github.com/xulytiengviet/VNIKey/releases) · [Hướng dẫn cài đặt](installer/README.md).
 
 > **VNIKey 3.0 AI Preview** - [Trợ lý ngoại tuyến: tính năng, cài mô hình và giới hạn](assistant/README.md). Lõi VNI bên dưới được giữ nguyên.
